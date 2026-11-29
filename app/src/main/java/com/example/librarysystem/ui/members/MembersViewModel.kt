@@ -1,0 +1,135 @@
+package com.example.librarysystem.ui.members
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.librarysystem.data.AuthRepository
+import com.example.librarysystem.data.ErrorText
+import com.example.librarysystem.data.MemberDetail
+import com.example.librarysystem.data.MemberRepository
+import com.example.librarysystem.data.MemberSummary
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+sealed interface MembersUiState {
+    data object Loading : MembersUiState
+    data class Ready(val members: List<MemberSummary>) : MembersUiState
+    data class Error(val message: String) : MembersUiState
+}
+
+/** Staff list of memberships, searchable by name, email or student number. */
+class MembersViewModel : ViewModel() {
+
+    var state: MembersUiState by mutableStateOf(MembersUiState.Loading)
+        private set
+
+    var query: String by mutableStateOf("")
+        private set
+
+    private var job: Job? = null
+
+    init {
+        load()
+    }
+
+    fun onQueryChange(value: String) {
+        query = value
+        load()
+    }
+
+    fun load() {
+        job?.cancel()
+        job = viewModelScope.launch {
+            state = try {
+                MembersUiState.Ready(MemberRepository.search(query))
+            } catch (e: Exception) {
+                MembersUiState.Error(ErrorText.loadError(e))
+            }
+        }
+    }
+}
+
+sealed interface MemberDetailUiState {
+    data object Loading : MemberDetailUiState
+    data class Ready(val detail: MemberDetail) : MemberDetailUiState
+    data class Error(val message: String) : MemberDetailUiState
+}
+
+/** One membership: record, borrowing history and status actions. */
+class MemberDetailViewModel(private val accountId: String) : ViewModel() {
+
+    var state: MemberDetailUiState by mutableStateOf(MemberDetailUiState.Loading)
+        private set
+
+    var busy: Boolean by mutableStateOf(false)
+        private set
+
+    var notice: String? by mutableStateOf(null)
+        private set
+
+    /** True when the signed-in staff member is looking at their own account. */
+    var isSelf: Boolean by mutableStateOf(false)
+        private set
+
+    init {
+        load()
+        viewModelScope.launch {
+            isSelf = try {
+                AuthRepository.myAccountId() == accountId
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            state = try {
+                val d = MemberRepository.detail(accountId)
+                if (d == null) {
+                    MemberDetailUiState.Error("This member could not be found.")
+                } else {
+                    MemberDetailUiState.Ready(d)
+                }
+            } catch (e: Exception) {
+                MemberDetailUiState.Error(ErrorText.loadError(e))
+            }
+        }
+    }
+
+    /**
+     * Staff can move a membership between states. Blocked on your own account,
+     * so a staff member cannot lock themselves out mid-demo.
+     */
+    fun setStatus(status: String, onDone: () -> Unit = {}) {
+        if (isSelf) {
+            notice = "You cannot change your own membership status."
+            return
+        }
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                MemberRepository.setStatus(accountId, status)
+                onDone()
+                load()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun friendly(e: Exception): String {
+        val m = (e.message ?: "").lowercase()
+        return when {
+            "row-level security" in m || "permission denied" in m ->
+                "Only library staff can change a membership."
+            ErrorText.isNetwork(e) -> ErrorText.OFFLINE
+            else -> "Could not update this membership. Try again."
+        }
+    }
+}

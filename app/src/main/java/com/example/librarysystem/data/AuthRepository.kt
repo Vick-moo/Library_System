@@ -109,6 +109,16 @@ object AuthRepository {
             .decodeSingleOrNull<FullNameRow>()?.fullName
     }
 
+    /** account_id of the logged-in user, or null for guests. */
+    suspend fun myAccountId(): String? {
+        val email = currentEmail() ?: return null
+        return supabase.from("account")
+            .select(columns = Columns.list("account_id")) {
+                filter { eq("email", email) }
+            }
+            .decodeSingleOrNull<AccountIdRow>()?.account_id
+    }
+
     /** student_no of the logged-in student, or null for guests / staff-only accounts. */
     suspend fun myStudentNo(): String? {
         val email = currentEmail() ?: return null

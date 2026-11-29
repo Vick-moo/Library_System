@@ -1,0 +1,392 @@
+package com.example.librarysystem.ui.members
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.librarysystem.data.MemberDetail
+import com.example.librarysystem.data.MemberLoan
+import com.example.librarysystem.data.MemberSummary
+import com.example.librarysystem.ui.components.LibraryTopAppBar
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MembersScreen(
+    onBack: () -> Unit,
+    onOpenMember: (String) -> Unit,
+    vm: MembersViewModel = viewModel()
+) {
+    Scaffold(
+        topBar = { LibraryTopAppBar(title = "Members", onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            OutlinedTextField(
+                value = vm.query,
+                onValueChange = vm::onQueryChange,
+                label = { Text("Search name, email or student number") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(16.dp)
+            )
+
+            when (val s = vm.state) {
+                is MembersUiState.Loading -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+
+                is MembersUiState.Error -> Box(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
+
+                is MembersUiState.Ready -> if (s.members.isEmpty()) {
+                    Box(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "No member matches that search.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(s.members, key = { it.accountId }) { member ->
+                            MemberRow(member = member, onClick = { onOpenMember(member.accountId) })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemberRow(member: MemberSummary, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(member.fullName, size = 42)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                member.fullName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                member.studentNo?.let { "$it · ${member.email}" } ?: member.email,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        StatusPill(member.status)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MemberDetailScreen(
+    accountId: String,
+    onBack: () -> Unit,
+    vm: MemberDetailViewModel = viewModel(key = "member-$accountId") {
+        MemberDetailViewModel(accountId)
+    }
+) {
+    val context = LocalContext.current
+    LaunchedEffect(vm.notice) {
+        vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
+
+    Scaffold(
+        topBar = { LibraryTopAppBar(title = "Membership", onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        when (val s = vm.state) {
+            is MemberDetailUiState.Loading -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
+
+            is MemberDetailUiState.Error -> Box(
+                Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
+
+            is MemberDetailUiState.Ready -> Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                IdentityCard(s.detail)
+
+                if (vm.isSelf) {
+                    Text(
+                        "This is your own account. Status changes are disabled so you cannot lock yourself out.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    StatusActions(
+                        current = s.detail.summary.status,
+                        busy = vm.busy,
+                        onSet = { vm.setStatus(it) }
+                    )
+                }
+
+                if (s.detail.unpaidFines > 0.0) {
+                    Text(
+                        "Unpaid fines: RM %.2f".format(s.detail.unpaidFines),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                SectionLabel("Borrowing history")
+                if (s.detail.loans.isEmpty()) {
+                    Text(
+                        "No borrowing records.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    s.detail.loans.forEach { loan -> LoanRow(loan) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityCard(detail: MemberDetail) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(detail.summary.fullName, size = 56)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    detail.summary.fullName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    detail.summary.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                detail.summary.studentNo?.let {
+                    Text(
+                        "Student $it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                detail.phone?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                StatusPill(detail.summary.status)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusActions(current: String, busy: Boolean, onSet: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Membership status")
+        when (current) {
+            "pending" -> {
+                Button(
+                    onClick = { onSet("active") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Approve membership") }
+                OutlinedButton(
+                    onClick = { onSet("suspended") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reject and suspend") }
+            }
+
+            "active" -> {
+                OutlinedButton(
+                    onClick = { onSet("suspended") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Suspend") }
+                OutlinedButton(
+                    onClick = { onSet("expired") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Mark as expired") }
+            }
+
+            "suspended" -> {
+                Button(
+                    onClick = { onSet("active") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reactivate") }
+                OutlinedButton(
+                    onClick = { onSet("expired") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Mark as expired") }
+            }
+
+            else -> {
+                Button(
+                    onClick = { onSet("active") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reactivate") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoanRow(loan: MemberLoan) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                loan.bookTitle,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                buildString {
+                    append(loan.borrowDate ?: "—")
+                    append(" → ")
+                    append(loan.returnDate ?: loan.dueDate ?: "—")
+                    if (loan.returnDate == null) append(" (on loan)")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                loan.status,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (loan.status == "overdue") {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(status: String) {
+    val active = status == "active"
+    val danger = status == "suspended" || status == "expired"
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = when {
+            active -> MaterialTheme.colorScheme.primaryContainer
+            danger -> MaterialTheme.colorScheme.errorContainer
+            else -> MaterialTheme.colorScheme.secondaryContainer
+        }
+    ) {
+        Text(
+            status.replaceFirstChar { it.uppercase() },
+            style = MaterialTheme.typography.labelSmall,
+            color = when {
+                active -> MaterialTheme.colorScheme.onPrimaryContainer
+                danger -> MaterialTheme.colorScheme.onErrorContainer
+                else -> MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun Avatar(name: String, size: Int) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            initials(name),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+private fun initials(name: String): String {
+    val parts = name.split(" ", ".", "_", "-").filter { it.isNotBlank() }
+    return when {
+        parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
+        parts.isNotEmpty() -> parts[0].take(2).uppercase()
+        else -> "?"
+    }
+}

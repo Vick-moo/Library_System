@@ -39,6 +39,8 @@ import com.example.librarysystem.ui.manage.BookManageScreen
 import com.example.librarysystem.ui.manage.CopyEditScreen
 import com.example.librarysystem.ui.manage.LabelCartScreen
 import com.example.librarysystem.ui.manage.ManageScreen
+import com.example.librarysystem.ui.members.MemberDetailScreen
+import com.example.librarysystem.ui.members.MembersScreen
 import com.example.librarysystem.ui.borrow.BorrowDeskScreen
 import com.example.librarysystem.ui.damage.DamageEditScreen
 import com.example.librarysystem.ui.damage.DamageFormScreen
@@ -82,6 +84,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
     /** Reading list opened from the Profile tab. */
     var selectedListId by remember { mutableStateOf<String?>(null) }
     var selectedListName by remember { mutableStateOf<String?>(null) }
+    /** Member opened from the staff Members list. */
+    var selectedMemberId by remember { mutableStateOf<String?>(null) }
     var pendingRoute by remember { mutableStateOf<String?>(null) }
     var staffMode by remember { mutableStateOf(false) }
     /** One-shot message shown when the staff lands back on the borrow desk. */
@@ -124,7 +128,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         "manage-add", "manage-edit", "manage-copies",
         "manage-copy-edit", "manage-book", "category",
         "damage-form", "damage-search", "damage-edit", "calendar",
-        "label-cart", "reading-lists", "reading-detail", "settings"
+        "label-cart", "reading-lists", "reading-detail", "settings",
+        "members", "member-detail"
     )
     // Landscape phones have very little vertical room: icons only, no labels.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -237,6 +242,16 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     )
                 }
                 "settings" -> SettingsScreen(onBack = ::back)
+                "members" -> MembersScreen(
+                    onBack = ::back,
+                    onOpenMember = { id ->
+                        selectedMemberId = id
+                        go("member-detail")
+                    }
+                )
+                "member-detail" -> selectedMemberId?.let { id ->
+                    MemberDetailScreen(accountId = id, onBack = ::back)
+                }
                 "book" -> selectedBookId?.let { id ->
                     BookDetailScreen(
                         bookId = id,
@@ -294,7 +309,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         selectedBookId = id
                         go("manage-book")
                     },
-                    onOpenCart = { go("label-cart") }
+                    onOpenCart = { go("label-cart") },
+                    onOpenMembers = { go("members") }
                 )
                 "label-cart" -> LabelCartScreen(onBack = ::back)
                 "manage-book" -> selectedBookId?.let { id ->
