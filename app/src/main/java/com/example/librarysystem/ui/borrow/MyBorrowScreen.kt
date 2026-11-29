@@ -1,8 +1,11 @@
 package com.example.librarysystem.ui.borrow
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,33 +13,42 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.librarysystem.data.model.DueDateText
+import com.example.librarysystem.data.model.LoanHistory
+import com.example.librarysystem.data.model.MyLoan
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 
 /**
- * M5 student "Borrow" tab: active loans + hold queue (SYSTEM-SPEC §5.5, §5.6).
- * Guest (logged out) → login prompt, handled by MainActivity routing.
+ * M5 student "Borrow" tab: one "My loans" list holding borrowed books and active
+ * reservations (they share the limit of 2), followed by the closed-loan history.
+ * Tapping a row opens the book detail page. Guest (logged out) → login prompt,
+ * handled by MainActivity routing.
  */
 @Composable
 fun MyBorrowScreen(
     onOpenCalendar: () -> Unit = {},
-    onBrowseBooks: () -> Unit = {},
+    onOpenBook: (String) -> Unit = {},
     vm: MyBorrowViewModel = viewModel()
 ) {
     Scaffold(
@@ -61,116 +73,93 @@ fun MyBorrowScreen(
                 contentAlignment = Alignment.Center
             ) { Text(s.message) }
 
-            is MyBorrowUiState.Ready -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // ---- loans ----
-                item {
-                    Text("My loans", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            is MyBorrowUiState.Ready -> {
+                val activeReservations = s.reservations.filter {
+                    it.reservation.status in ACTIVE_RESERVATION_STATUSES
                 }
-                if (s.loans.isEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp)
+                ) {
+                    // ---- loans + reservations ----
                     item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("No books on loan.", style = MaterialTheme.typography.bodyMedium)
-                                if (s.unpaidTotal > 0) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        "Unpaid fines: RM %.2f — clear at the counter before borrowing.".format(s.unpaidTotal),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    items(s.loans, key = { it.borrowId }) { loan ->
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            colors = if (loan.overdueDays > 0)
-                                CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                            else CardDefaults.cardColors()
-                        ) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(loan.bookTitle, fontWeight = FontWeight.SemiBold)
+                        Column {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    "Due ${loan.dueDate}" + if (loan.overdueDays > 0) " · ${loan.overdueDays}d overdue" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (loan.overdueDays > 0) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                    "My loans",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
-                            }
-                        }
-                    }
-                }
-
-                // ---- reservations ----
-                item {
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("My reservations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("${s.reservations.count { it.reservation.status in listOf("waiting", "ready") }}/2 active")
-                    }
-                    Text(
-                        "Queue is FIFO. Pick up within 2 days or it expires to the next student.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                val active = s.reservations.filter { it.reservation.status in listOf("waiting", "ready") }
-                val history = s.reservations.filter { it.reservation.status !in listOf("waiting", "ready") }
-                if (active.isEmpty()) {
-                    item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("No active reservations.", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(onClick = onBrowseBooks, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Browse books")
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    items(active, key = { it.reservation.id }) { item ->
-                        ReservationRow(
-                            item = item,
-                            busy = vm.busy,
-                            onCancel = { vm.cancelReservation(item.reservation.id) }
-                        )
-                    }
-                }
-                if (history.isNotEmpty()) {
-                    item {
-                        Text("History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    }
-                    items(history.take(10), key = { it.reservation.id }) { item ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(item.bookTitle, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    item.reservation.status.replaceFirstChar { it.uppercase() },
-                                    style = MaterialTheme.typography.bodySmall,
+                                    "${s.activeCount}/$LOAN_LIMIT",
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Text(
+                                "Loans and reservations share the limit of $LOAN_LIMIT.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                }
-                vm.notice?.let { note ->
-                    item { Text(note, color = MaterialTheme.colorScheme.primary) }
-                }
-                item { Spacer(Modifier.height(8.dp)) }
-                item {
-                    Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) {
-                        Text("View booking calendar")
+                    if (s.loans.isEmpty() && activeReservations.isEmpty()) {
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("No books on loan or reserved.", style = MaterialTheme.typography.bodyMedium)
+                                    if (s.unpaidTotal > 0) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            "Unpaid fines: RM %.2f — clear at the counter before borrowing."
+                                                .format(s.unpaidTotal),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
+                    items(s.loans, key = { "loan-${it.borrowId}" }) { loan ->
+                        LoanRow(loan, onClick = { onOpenBook(loan.bookId) })
+                    }
+                    items(activeReservations, key = { "res-${it.reservation.id}" }) { item ->
+                        ReservationListRow(item, onClick = { onOpenBook(item.reservation.bookId) })
+                    }
+
+                    // ---- history ----
+                    item {
+                        Text(
+                            "History",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (s.history.isEmpty()) {
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Text(
+                                    "No past loans yet.",
+                                    Modifier.padding(14.dp),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+                    items(s.history, key = { "hist-${it.borrowId}" }) { entry ->
+                        HistoryRow(entry)
+                    }
+
+                    vm.notice?.let { note ->
+                        item { Text(note, color = MaterialTheme.colorScheme.primary) }
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
@@ -178,33 +167,146 @@ fun MyBorrowScreen(
 }
 
 @Composable
-private fun ReservationRow(item: ReservationItem, busy: Boolean, onCancel: () -> Unit) {
-    val res = item.reservation
+private fun CoverThumb(url: String?, title: String, width: Int = 56, height: Int = 84) {
+    if (!url.isNullOrBlank()) {
+        AsyncImage(
+            model = url,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .width(width.dp)
+                .height(height.dp)
+                .clip(RoundedCornerShape(8.dp))
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .width(width.dp)
+                .height(height.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                title.take(1).uppercase(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoanRow(loan: MyLoan, onClick: () -> Unit) {
+    val overdue = loan.overdueDays > 0
     Card(
-        Modifier.fillMaxWidth(),
-        colors = if (res.status == "ready")
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = if (overdue) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         else CardDefaults.cardColors()
     ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(item.bookTitle, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (res.status == "ready") "Ready for pickup"
-                else "Waiting" + (item.queuePosition?.let { " · #$it in queue" } ?: ""),
-                style = MaterialTheme.typography.bodySmall
-            )
-            val start = res.pickupStartDate
-            val end = res.pickupEndDate
-            if (start != null && end != null) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverThumb(loan.coverUrl, loan.bookTitle)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    "Pick up between $start and $end",
+                    loan.bookTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Borrowed ${DueDateText.format(loan.borrowDate)}",
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Due ${DueDateText.format(loan.dueDate)}" +
+                        if (overdue) " · ${loan.overdueDays}d overdue" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (overdue) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = onCancel, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Cancel", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun ReservationListRow(item: ReservationItem, onClick: () -> Unit) {
+    val res = item.reservation
+    val ready = res.status == "ready"
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = if (ready) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        else CardDefaults.cardColors()
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverThumb(item.coverUrl, item.bookTitle)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.bookTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (ready) "Ready for pickup"
+                    else "Reserved" + (item.queuePosition?.let { " · #$it in queue" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                DueDateText.formatIso(res.reservedAt)?.let { reservedOn ->
+                    Text(
+                        "Reserved $reservedOn",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val start = DueDateText.formatIso(res.pickupStartDate)
+                val end = DueDateText.formatIso(res.pickupEndDate)
+                if (start != null && end != null) {
+                    Text(
+                        "Pick up $start – $end",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(entry: LoanHistory) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverThumb(entry.coverUrl, entry.bookTitle, width = 44, height = 66)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    entry.bookTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${DueDateText.format(entry.borrowDate)} → " +
+                        (entry.returnDate?.let { DueDateText.format(it) } ?: "—"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Fine RM %.2f".format(entry.fines),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (entry.hasFine) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -8,15 +8,23 @@ import androidx.lifecycle.viewModelScope
 import com.example.librarysystem.data.AuthRepository
 import com.example.librarysystem.data.BookRepository
 import com.example.librarysystem.data.StudentSelfRepository
+import com.example.librarysystem.data.model.LoanHistory
 import com.example.librarysystem.data.model.MyLoan
 import com.example.librarysystem.data.model.Reservation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
+/** Library-wide cap: loans + active reservations share one budget of 2. */
+const val LOAN_LIMIT = 2
+
+/** Reservations still occupying one slot of that budget. */
+val ACTIVE_RESERVATION_STATUSES = setOf("waiting", "ready")
+
 data class ReservationItem(
     val reservation: Reservation,
     val bookTitle: String,
-    val queuePosition: Int?
+    val coverUrl: String? = null,
+    val queuePosition: Int? = null
 )
 
 sealed interface MyBorrowUiState {
@@ -24,14 +32,21 @@ sealed interface MyBorrowUiState {
     data class Ready(
         val loans: List<MyLoan>,
         val unpaidTotal: Double,
-        val reservations: List<ReservationItem>
-    ) : MyBorrowUiState
+        val reservations: List<ReservationItem>,
+        val history: List<LoanHistory>
+    ) : MyBorrowUiState {
+        /** Loans + active reservations, the number the "N/2" counter shows. */
+        val activeCount: Int
+            get() = loans.size + reservations.count { it.reservation.status in ACTIVE_RESERVATION_STATUSES }
+        val atLimit: Boolean get() = activeCount >= LOAN_LIMIT
+    }
     data class Error(val message: String) : MyBorrowUiState
 }
 
 /**
  * M5 student side — "Borrow" tab (SYSTEM-SPEC §5.5/5.6):
- * my loans + my hold queue in one place.
+ * one "My loans" list holding both borrowed books and active reservations,
+ * followed by the closed-loan history.
  */
 class MyBorrowViewModel : ViewModel() {
 
@@ -50,20 +65,28 @@ class MyBorrowViewModel : ViewModel() {
             state = try {
                 val studentNo = AuthRepository.myStudentNo()
                 if (studentNo == null) {
-                    MyBorrowUiState.Ready(emptyList(), 0.0, emptyList())
+                    MyBorrowUiState.Ready(emptyList(), 0.0, emptyList(), emptyList())
                 } else {
-                    val alert = async { runCatching { StudentSelfRepository.myAlert() }.getOrNull() }
-                    val resRaw = async { runCatching { BookRepository.myReservations(studentNo) }.getOrDefault(emptyList()) }
+                    val alertD = async { runCatching { StudentSelfRepository.myAlert() }.getOrNull() }
+                    val historyD = async {
+                        runCatching { StudentSelfRepository.myHistory() }.getOrDefault(emptyList())
+                    }
+                    val resRaw = async {
+                        runCatching { BookRepository.myReservations(studentNo) }.getOrDefault(emptyList())
+                    }
                     val reservations = resRaw.await()
-                    val titles = runCatching { BookRepository.titlesOf(reservations.map { it.bookId }) }.getOrDefault(emptyMap())
+                    val meta = runCatching {
+                        BookRepository.bookMetaOf(reservations.map { it.bookId })
+                    }.getOrDefault(emptyMap())
                     // Queue position per active reservation (best effort, null if RPC missing).
                     val items = reservations.map { r ->
-                        val pos = if (r.status in listOf("waiting", "ready")) {
+                        val pos = if (r.status in ACTIVE_RESERVATION_STATUSES) {
                             runCatching { BookRepository.queuePosition(r.id) }.getOrNull()
                         } else null
                         ReservationItem(
                             reservation = r,
-                            bookTitle = titles[r.bookId] ?: r.bookId.take(8),
+                            bookTitle = meta[r.bookId]?.title ?: r.bookId.take(8),
+                            coverUrl = meta[r.bookId]?.coverUrl,
                             queuePosition = pos
                         )
                     }.sortedWith(
@@ -75,11 +98,12 @@ class MyBorrowViewModel : ViewModel() {
                             }
                         }.thenByDescending { it.reservation.reservedAt ?: "" }
                     )
-                    val a = alert.await()
+                    val alert = alertD.await()
                     MyBorrowUiState.Ready(
-                        loans = a?.loans ?: emptyList(),
-                        unpaidTotal = a?.unpaidTotal ?: 0.0,
-                        reservations = items
+                        loans = alert?.loans ?: emptyList(),
+                        unpaidTotal = alert?.unpaidTotal ?: 0.0,
+                        reservations = items,
+                        history = historyD.await()
                     )
                 }
             } catch (e: Exception) {

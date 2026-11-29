@@ -550,13 +550,36 @@ object BookRepository {
         }
     }
 
+    /** Minimal book info for rows outside the catalogue screens (title + cover). */
+    data class BookMeta(val title: String, val coverUrl: String?)
+
+    /** Title + cover for a batch of book_ids (reservation rows show both). */
+    suspend fun bookMetaOf(bookIds: List<String>): Map<String, BookMeta> {
+        if (bookIds.isEmpty()) return emptyMap()
+        return try {
+            supabase.from("book")
+                .select(columns = Columns.list("book_id", "title", "cover_url")) {
+                    filter { isIn("book_id", bookIds.distinct()) }
+                }
+                .decodeList<Map<String, String?>>()
+                .mapNotNull {
+                    val id = it["book_id"] ?: return@mapNotNull null
+                    id to BookMeta(
+                        title = it["title"] ?: "Unknown title",
+                        coverUrl = it["cover_url"]
+                    )
+                }.toMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
     /** Cancel my own reservation (RLS allows update only for the owner). */
     suspend fun cancelReservation(reservationId: String) {
         supabase.from("reservation").update(ReservationStatus("cancelled")) {
             filter { eq("reservation_id", reservationId) }
         }
     }
-
     /** 1-based position in the waiting queue for this reservation. */
     suspend fun queuePosition(reservationId: String): Int? =
         try {

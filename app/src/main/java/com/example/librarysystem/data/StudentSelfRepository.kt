@@ -1,13 +1,17 @@
 package com.example.librarysystem.data
 
+import com.example.librarysystem.data.model.LoanHistory
 import com.example.librarysystem.data.model.MyBookRow
+import com.example.librarysystem.data.model.MyBorrowFineRow
 import com.example.librarysystem.data.model.MyCopyRow
 import com.example.librarysystem.data.model.MyFineAmount
+import com.example.librarysystem.data.model.MyHistoryRow
 import com.example.librarysystem.data.model.MyLoan
 import com.example.librarysystem.data.model.MyLoanRow
 import com.example.librarysystem.data.model.StudentAlert
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -27,7 +31,7 @@ object StudentSelfRepository {
         val studentNo = AuthRepository.myStudentNo() ?: return null
 
         val loanRows = supabase.from("borrow_record")
-            .select(columns = Columns.list("borrow_id", "copy_id", "due_date")) {
+            .select(columns = Columns.list("borrow_id", "copy_id", "borrow_date", "due_date")) {
                 filter {
                     eq("student_no", studentNo)
                     eq("status", "on_loan")
@@ -57,7 +61,7 @@ object StudentSelfRepository {
 
         val bookIds = copies.map { it.bookId }.distinct()
         val books = if (bookIds.isEmpty()) emptyList() else supabase.from("book")
-            .select(columns = Columns.list("book_id", "title")) {
+            .select(columns = Columns.list("book_id", "title", "cover_url")) {
                 filter { isIn("book_id", bookIds) }
             }
             .decodeList<MyBookRow>()
@@ -73,12 +77,81 @@ object StudentSelfRepository {
             MyLoan(
                 borrowId = row.borrowId,
                 copyNo = copy.copyNo,
+                bookId = book.bookId,
                 bookTitle = book.title,
+                coverUrl = book.coverUrl,
+                borrowDate = runCatching { LocalDate.parse(row.borrowDate) }.getOrDefault(due),
                 dueDate = due,
                 overdueDays = ChronoUnit.DAYS.between(due, today).toInt()
             )
         }.sortedBy { it.dueDate }
 
         return StudentAlert(loans = loans, unpaidTotal = unpaidTotal, today = today)
+    }
+
+    /**
+     * Closed loans (`status = returned`) for the current student, newest first,
+     * each carrying the fines that were booked against it.
+     */
+    suspend fun myHistory(limit: Long = 30): List<LoanHistory> {
+        val studentNo = AuthRepository.myStudentNo() ?: return emptyList()
+
+        val rows = supabase.from("borrow_record")
+            .select(columns = Columns.list("borrow_id", "copy_id", "borrow_date", "return_date")) {
+                filter {
+                    eq("student_no", studentNo)
+                    eq("status", "returned")
+                }
+                order("return_date", Order.DESCENDING)
+                limit(limit)
+            }
+            .decodeList<MyHistoryRow>()
+        if (rows.isEmpty()) return emptyList()
+
+        // Join by hand: borrow_record -> book_copy -> book.
+        val copyIds = rows.map { it.copyId }.distinct()
+        val copies = supabase.from("book_copy")
+            .select(columns = Columns.list("copy_id", "book_id")) {
+                filter { isIn("copy_id", copyIds) }
+            }
+            .decodeList<MyCopyRow>()
+        val copyById = copies.associateBy { it.copyId }
+
+        val bookIds = copies.map { it.bookId }.distinct()
+        val books = if (bookIds.isEmpty()) emptyList() else supabase.from("book")
+            .select(columns = Columns.list("book_id", "title", "cover_url")) {
+                filter { isIn("book_id", bookIds) }
+            }
+            .decodeList<MyBookRow>()
+        val bookById = books.associateBy { it.bookId }
+
+        val fines = runCatching {
+            supabase.from("fine")
+                .select(columns = Columns.list("borrow_id", "amount")) {
+                    filter { isIn("borrow_id", rows.map { it.borrowId }) }
+                }
+                .decodeList<MyBorrowFineRow>()
+        }.getOrDefault(emptyList())
+        val fineByBorrow = fines.filter { it.borrowId != null }
+            .groupBy { it.borrowId!! }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        return rows.mapNotNull { row ->
+            val copy = copyById[row.copyId] ?: return@mapNotNull null
+            val book = bookById[copy.bookId] ?: return@mapNotNull null
+            val start = runCatching { LocalDate.parse(row.borrowDate) }.getOrNull()
+                ?: return@mapNotNull null
+            LoanHistory(
+                borrowId = row.borrowId,
+                bookId = book.bookId,
+                bookTitle = book.title,
+                coverUrl = book.coverUrl,
+                borrowDate = start,
+                returnDate = row.returnDate?.let { raw ->
+                    runCatching { LocalDate.parse(raw) }.getOrNull()
+                },
+                fines = fineByBorrow[row.borrowId] ?: 0.0
+            )
+        }
     }
 }

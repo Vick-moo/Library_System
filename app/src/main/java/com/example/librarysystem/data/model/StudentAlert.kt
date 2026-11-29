@@ -10,11 +10,28 @@ import java.time.temporal.ChronoUnit
 data class MyLoanRow(
     @SerialName("borrow_id") val borrowId: String,
     @SerialName("copy_id") val copyId: String,
+    @SerialName("borrow_date") val borrowDate: String,
     @SerialName("due_date") val dueDate: String
 )
 
 @Serializable
 data class MyFineAmount(val amount: Double)
+
+/** One closed `borrow_record` row (returned/cancelled) for the history list. */
+@Serializable
+data class MyHistoryRow(
+    @SerialName("borrow_id") val borrowId: String,
+    @SerialName("copy_id") val copyId: String,
+    @SerialName("borrow_date") val borrowDate: String,
+    @SerialName("return_date") val returnDate: String? = null
+)
+
+/** Fine attached to a past loan, summed per borrow in the history list. */
+@Serializable
+data class MyBorrowFineRow(
+    @SerialName("borrow_id") val borrowId: String? = null,
+    val amount: Double = 0.0
+)
 
 @Serializable
 data class MyCopyRow(
@@ -27,14 +44,18 @@ data class MyCopyRow(
 data class MyBookRow(
     @SerialName("book_id") val bookId: String,
     val title: String,
-    val author: String? = null
+    val author: String? = null,
+    @SerialName("cover_url") val coverUrl: String? = null
 )
 
 /** One in-flight loan, joined to its copy and book, as shown to its owner. */
 data class MyLoan(
     val borrowId: String,
     val copyNo: String,
+    val bookId: String,
     val bookTitle: String,
+    val coverUrl: String? = null,
+    val borrowDate: LocalDate = LocalDate.now(),
     val dueDate: LocalDate,
     /** Positive when past the due date, 0 when due today, negative while still on time. */
     val overdueDays: Int
@@ -97,4 +118,24 @@ object DueDateText {
             date.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3),
             date.year
         )
+
+    /** ISO date or timestamp (`2026-11-29` / `2026-11-29T10:00:00Z`) to `29 Nov 2026`, null when unparsable. */
+    fun formatIso(raw: String?): String? {
+        val day = raw?.take(10)?.takeIf { it.length == 10 } ?: return null
+        return runCatching { format(LocalDate.parse(day)) }.getOrNull()
+    }
+}
+
+/** One closed loan as shown in the student's history list. */
+data class LoanHistory(
+    val borrowId: String,
+    val bookId: String,
+    val bookTitle: String,
+    val coverUrl: String?,
+    val borrowDate: LocalDate,
+    val returnDate: LocalDate?,
+    /** All fines booked against this loan (overdue / damage / lost), 0.0 when none. */
+    val fines: Double
+) {
+    val hasFine: Boolean get() = fines > 0.0
 }
