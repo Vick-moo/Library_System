@@ -11,20 +11,23 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -65,7 +69,7 @@ fun ScanIconButton(onOpen: () -> Unit) {
     }
 }
 
-/** Camera sheet: fixed title row on top, preview below it, Cancel at the bottom. */
+/** Camera sheet: title, description, preview and a full-width Cancel button. */
 @Composable
 fun QrScannerDialog(
     onResult: (String) -> Unit,
@@ -74,33 +78,41 @@ fun QrScannerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card {
             Column(
-                Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     "Scan a label",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "Point the camera at the QR label.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(300.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                            RoundedCornerShape(12.dp)
+                        )
                 ) {
                     CameraPreview(
-                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        modifier = Modifier.fillMaxSize(),
                         onCode = { raw ->
                             onResult(raw)
                             onDismiss()
                         }
                     )
                 }
-                Text(
-                    "Point the camera at the QR label.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -120,7 +132,11 @@ private fun CameraPreview(
 
     AndroidView(
         factory = { ctx ->
-            val previewView = PreviewView(ctx)
+            val previewView = PreviewView(ctx).apply {
+                // TextureView keeps the preview inside the Compose layer so it
+                // cannot paint over the title and description above it.
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            }
             val executor = ContextCompat.getMainExecutor(ctx)
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
