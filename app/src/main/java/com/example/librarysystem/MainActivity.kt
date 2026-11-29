@@ -349,7 +349,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     },
                     onOpenReadingLists = {
                         if (authVm.loggedInEmail == null) go("login") else go("reading-lists")
-                    }
+                    },
+                    fullName = authVm.fullName
                 )
                 else -> HomeScreen()
             }

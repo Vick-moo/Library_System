@@ -33,6 +33,9 @@ class AuthViewModel : ViewModel() {
         private set
 
     var loggedInEmail by mutableStateOf<String?>(null)
+
+    /** Display name from `account.full_name`, used by the profile header. */
+    var fullName by mutableStateOf<String?>(null)
         private set
     var roles by mutableStateOf(setOf<String>())
         private set
@@ -229,6 +232,7 @@ class AuthViewModel : ViewModel() {
                 loggedInEmail = null
                 roles = emptySet()
                 staffRole = null
+                fullName = null
                 pendingEmail = null
                 codeSent = false
             }
@@ -250,6 +254,11 @@ class AuthViewModel : ViewModel() {
                 }
                 staffRole = if (em != null) {
                     try { AuthRepository.myStaffRole() } catch (_: Exception) { null }
+                } else {
+                    null
+                }
+                fullName = if (em != null) {
+                    try { AuthRepository.myFullName() } catch (_: Exception) { null }
                 } else {
                     null
                 }
