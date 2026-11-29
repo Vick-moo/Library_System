@@ -1,5 +1,6 @@
 package com.example.librarysystem.ui.readinglist
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,11 @@ fun AddToReadingListDialog(
                 } else {
                     folders.forEach { folder ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !busy) {
+                                    onToggle(folder.id, folder.id !in selected)
+                                },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
@@ -90,7 +95,7 @@ fun AddToReadingListDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Done") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Close") }
         }
     )
 }

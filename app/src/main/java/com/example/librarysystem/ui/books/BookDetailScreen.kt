@@ -144,8 +144,10 @@ fun BookDetailScreen(
                             onCancelReservation = vm::cancelReservation,
                             onWriteReview = { showReviewDialog = true },
                             onSaveToList = {
-                                vm.loadLists()
-                                showListDialog = true
+                                if (!vm.quickSaveToList()) {
+                                    vm.loadLists()
+                                    showListDialog = true
+                                }
                             }
                         )
                     }

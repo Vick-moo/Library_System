@@ -28,9 +28,7 @@ class ReadingListDetailViewModel(private val listId: String) : ViewModel() {
     var busy: Boolean by mutableStateOf(false)
         private set
 
-    init {
-        load()
-    }
+    /** Screen calls load() on entry; the ViewModel outlives navigation (activity-scoped). */
 
     fun load() {
         viewModelScope.launch {

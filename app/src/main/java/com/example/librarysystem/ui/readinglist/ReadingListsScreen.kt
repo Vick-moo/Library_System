@@ -62,6 +62,10 @@ fun ReadingListsScreen(
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 
+    // The ViewModel is activity-scoped, so re-entering this screen must re-read
+    // the folders; otherwise it shows whatever it loaded the first time.
+    LaunchedEffect(Unit) { vm.load() }
+
     Scaffold(
         topBar = {
             LibraryTopAppBar(

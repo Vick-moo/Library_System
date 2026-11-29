@@ -58,6 +58,10 @@ fun ReadingListDetailScreen(
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 
+    // Re-read on entry: books added from the book detail screen would otherwise
+    // never appear, because this ViewModel is reused across visits.
+    LaunchedEffect(listId) { vm.load() }
+
     Scaffold(
         topBar = { LibraryTopAppBar(title = folderName, onBack = onBack) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)

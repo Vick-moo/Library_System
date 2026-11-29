@@ -344,6 +344,25 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
         }
     }
 
+    /**
+     * One-tap save when the student owns exactly one list, so the common case
+     * never needs the chooser. Returns true when the tap was fully handled.
+     */
+    fun quickSaveToList(): Boolean {
+        if (studentNo == null) {
+            notice = "Please login first."
+            return true
+        }
+        if (folders.size != 1) return false
+        val folder = folders.first()
+        if (folder.id in foldersWithBook) {
+            notice = "Already saved in \"${folder.name}\"."
+            return true
+        }
+        toggleInFolder(folder.id, true)
+        return true
+    }
+
     /** Never show raw SDK errors to the user. */
     private fun friendly(e: Exception, fallback: String): String {
         val m = (e.message ?: "").lowercase()
