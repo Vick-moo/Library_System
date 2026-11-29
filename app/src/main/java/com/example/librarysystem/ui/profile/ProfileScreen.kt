@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.Login
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -34,6 +35,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -59,6 +61,7 @@ fun ProfileScreen(
     staffMode: Boolean = false,
     onSwitchMode: () -> Unit = {},
     onOpenReadingLists: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     fullName: String? = null
 ) {
     val isStudent = "student" in roles
@@ -66,7 +69,16 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
-            LibraryTopAppBar(title = if (staffMode) "Staff profile" else "Profile")
+            LibraryTopAppBar(
+                title = if (staffMode) "Staff profile" else "Profile",
+                actions = {
+                    if (loggedInEmail != null) {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Menu, contentDescription = "Settings")
+                        }
+                    }
+                }
+            )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->

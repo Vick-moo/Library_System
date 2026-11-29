@@ -49,6 +49,7 @@ import com.example.librarysystem.ui.navigation.studentTabs
 import com.example.librarysystem.ui.profile.ProfileScreen
 import com.example.librarysystem.ui.readinglist.ReadingListDetailScreen
 import com.example.librarysystem.ui.readinglist.ReadingListsScreen
+import com.example.librarysystem.ui.settings.SettingsScreen
 import com.example.librarysystem.ui.theme.LibrarySystemTheme
 
 class MainActivity : ComponentActivity() {
@@ -123,7 +124,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         "manage-add", "manage-edit", "manage-copies",
         "manage-copy-edit", "manage-book", "category",
         "damage-form", "damage-search", "damage-edit", "calendar",
-        "label-cart", "reading-lists", "reading-detail"
+        "label-cart", "reading-lists", "reading-detail", "settings"
     )
     // Landscape phones have very little vertical room: icons only, no labels.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -235,6 +236,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         onOpenBook = ::openBook
                     )
                 }
+                "settings" -> SettingsScreen(onBack = ::back)
                 "book" -> selectedBookId?.let { id ->
                     BookDetailScreen(
                         bookId = id,
@@ -350,6 +352,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     onOpenReadingLists = {
                         if (authVm.loggedInEmail == null) go("login") else go("reading-lists")
                     },
+                    onOpenSettings = { go("settings") },
                     fullName = authVm.fullName
                 )
                 else -> HomeScreen()

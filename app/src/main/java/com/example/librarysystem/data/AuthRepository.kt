@@ -28,6 +28,20 @@ private data class StaffRoleRow(@SerialName("staff_role") val role: String)
 @Serializable
 private data class StaffNoOnly(@SerialName("staff_no") val staffNo: String)
 
+@Serializable
+private data class MyProfileRow(
+    val email: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val phone: String? = null
+)
+
+/** Values shown on the settings screen. */
+data class MyProfile(
+    val email: String,
+    val fullName: String,
+    val phone: String?
+)
+
 object AuthRepository {
 
     /** Whitelist check works for guests (SECURITY DEFINER, granted to anon). */
@@ -135,6 +149,36 @@ object AuthRepository {
                 filter { eq("account_id", acc.account_id) }
             }
             .decodeSingleOrNull<StaffNoOnly>()?.staffNo
+    }
+
+    /** Email, name and phone of the signed-in user, for the settings screen. */
+    suspend fun myProfile(): MyProfile? {
+        val email = currentEmail() ?: return null
+        val row = supabase.from("account")
+            .select(columns = Columns.list("email", "full_name", "phone")) {
+                filter { eq("email", email) }
+            }
+            .decodeSingleOrNull<MyProfileRow>() ?: return null
+        return MyProfile(
+            email = row.email,
+            fullName = row.fullName.orEmpty(),
+            phone = row.phone
+        )
+    }
+
+    /**
+     * Update the caller's own name and phone.
+     * RPC `save_my_profile` is SECURITY DEFINER and touches only these two
+     * columns on the caller's row, so `account` stays closed to student writes.
+     */
+    suspend fun saveMyProfile(fullName: String, phone: String?) {
+        supabase.postgrest.rpc(
+            "save_my_profile",
+            mapOf(
+                "p_full_name" to fullName.trim(),
+                "p_phone" to phone?.trim()
+            )
+        )
     }
 
     /** Roles of the current user: subset of {"student", "staff"}. */
