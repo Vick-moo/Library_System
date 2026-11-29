@@ -6,10 +6,48 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// read Supabase credentials from local.properties (never committed)
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
+/**
+ * Supabase credentials.
+ *
+ * Resolution order:
+ *   1. local.properties     — per-developer override, gitignored
+ *   2. supabase.properties  — shared defaults, committed, so a fresh clone runs
+ *
+ * The anon key is a public client key (it ships inside the APK) and every table
+ * is protected by Row Level Security. See supabase.properties for details.
+ */
+fun readProps(name: String): Properties = Properties().apply {
+    val f = rootProject.file(name)
     if (f.exists()) f.inputStream().use { load(it) }
+}
+
+val localProps = readProps("local.properties")
+val sharedProps = readProps("supabase.properties")
+
+fun credential(key: String): String =
+    localProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: sharedProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: ""
+
+val supabaseUrl = credential("SUPABASE_URL")
+val supabaseAnonKey = credential("SUPABASE_ANON_KEY")
+
+// Fail here rather than at runtime. Empty credentials reach BuildConfig as "",
+// the Supabase client then throws UnknownHostException, and the UI reports
+// "Connection lost" — which looks like a network fault and wastes hours.
+if (supabaseUrl.isEmpty() || supabaseAnonKey.isEmpty()) {
+    throw GradleException(
+        """
+        Missing Supabase credentials.
+
+        Set them in local.properties (gitignored) or supabase.properties (shared):
+
+          SUPABASE_URL=https://<project-ref>.supabase.co
+          SUPABASE_ANON_KEY=<anon key>
+
+        See local.properties.example.
+        """.trimIndent()
+    )
 }
 
 android {
@@ -29,11 +67,11 @@ android {
 
         buildConfigField(
             "String", "SUPABASE_URL",
-            "\"${localProps.getProperty("SUPABASE_URL") ?: ""}\""
+            "\"$supabaseUrl\""
         )
         buildConfigField(
             "String", "SUPABASE_ANON_KEY",
-            "\"${localProps.getProperty("SUPABASE_ANON_KEY") ?: ""}\""
+            "\"$supabaseAnonKey\""
         )
     }
 

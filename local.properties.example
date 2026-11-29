@@ -1,0 +1,13 @@
+# Copy this file to local.properties and fill in your own values.
+# local.properties is gitignored and must never be committed.
+#
+#   Windows: C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+#   macOS  : /Users/<you>/Library/Android/sdk
+#   Linux  : /home/<you>/Android/Sdk
+
+sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+
+# Optional overrides. Leave these commented out to use supabase.properties.
+# Only set them if you need to point at a different Supabase project.
+#SUPABASE_URL=
+#SUPABASE_ANON_KEY=
