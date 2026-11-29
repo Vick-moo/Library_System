@@ -72,6 +72,10 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
     var listBusy by mutableStateOf(false)
         private set
 
+    /** pending / active / expired / suspended for the signed-in student. */
+    var accountStatus: String? by mutableStateOf(null)
+        private set
+
     init {
         load()
         loadLists()
@@ -100,6 +104,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
                         .thenByDescending { it.createdAt ?: "" }
                 )
                 studentNo = try { AuthRepository.myStudentNo() } catch (_: Exception) { null }
+                accountStatus = try { AuthRepository.myAccountStatus() } catch (_: Exception) { null }
                 val me = studentNo
                 val reservation = try {
                     me?.let { BookRepository.myActiveReservation(bookId, it) }
@@ -156,7 +161,19 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
         }
     }
 
+    /**
+     * Expired, suspended and pending memberships may read but not create.
+     * Returns true when the action must be blocked.
+     */
+    private fun blockedByMembership(): Boolean {
+        val status = accountStatus ?: return false
+        if (status == "active") return false
+        notice = "Your membership is $status. You can browse, but not borrow, reserve or review."
+        return true
+    }
+
     fun reserve(note: String) {
+        if (blockedByMembership()) return
         val me = studentNo ?: run {
             notice = "Please login first."
             return
@@ -212,6 +229,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
      * No existing review -> insert. Existing review -> update it.
      */
     fun submitReview(rating: Int, comment: String, onDone: () -> Unit) {
+        if (blockedByMembership()) return
         val me = studentNo ?: run {
             notice = "Please login first."
             return
@@ -293,6 +311,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
 
     /** Checkbox toggled in the "save to list" dialog. Saves straight away. */
     fun toggleInFolder(listId: String, add: Boolean) {
+        if (blockedByMembership()) return
         val me = studentNo ?: run {
             notice = "Please login first."
             return
@@ -318,6 +337,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
 
     /** Create a list from inside the dialog, then put this book in it. */
     fun createFolderAndAdd(name: String) {
+        if (blockedByMembership()) return
         val me = studentNo ?: run {
             notice = "Please login first."
             return
@@ -349,6 +369,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
      * never needs the chooser. Returns true when the tap was fully handled.
      */
     fun quickSaveToList(): Boolean {
+        if (blockedByMembership()) return true
         if (studentNo == null) {
             notice = "Please login first."
             return true

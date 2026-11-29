@@ -353,7 +353,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         if (authVm.loggedInEmail == null) go("login") else go("reading-lists")
                     },
                     onOpenSettings = { go("settings") },
-                    fullName = authVm.fullName
+                    fullName = authVm.fullName,
+                    accountStatus = authVm.accountStatus
                 )
                 else -> HomeScreen()
             }

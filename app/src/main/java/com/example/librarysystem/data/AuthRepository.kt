@@ -35,6 +35,9 @@ private data class MyProfileRow(
     val phone: String? = null
 )
 
+@Serializable
+private data class AccountStatusRow(@SerialName("account_status") val status: String)
+
 /** Values shown on the settings screen. */
 data class MyProfile(
     val email: String,
@@ -180,6 +183,22 @@ object AuthRepository {
             )
         )
     }
+
+    /**
+     * Membership status of the signed-in user: pending / active / expired / suspended.
+     * Null for guests.
+     */
+    suspend fun myAccountStatus(): String? {
+        val email = currentEmail() ?: return null
+        return supabase.from("account")
+            .select(columns = Columns.list("account_status")) {
+                filter { eq("email", email) }
+            }
+            .decodeSingleOrNull<AccountStatusRow>()?.status
+    }
+
+    /** True only for an `active` membership; guests and any other status are false. */
+    suspend fun accountIsActive(): Boolean = myAccountStatus() == "active"
 
     /** Roles of the current user: subset of {"student", "staff"}. */
     suspend fun myRoles(): Set<String> {

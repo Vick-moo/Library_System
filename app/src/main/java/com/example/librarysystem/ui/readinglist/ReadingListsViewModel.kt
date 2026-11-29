@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.librarysystem.data.AuthRepository
 import com.example.librarysystem.data.ErrorText
 import com.example.librarysystem.data.ReadingListRepository
 import com.example.librarysystem.data.model.ReadingListFolder
@@ -55,6 +56,10 @@ class ReadingListsViewModel : ViewModel() {
         notice = null
         viewModelScope.launch {
             try {
+                if (!AuthRepository.accountIsActive()) {
+                    notice = "Your membership is not active, so you cannot create new lists."
+                    return@launch
+                }
                 ReadingListRepository.createFolder(clean)
                 onDone()
                 load()

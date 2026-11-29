@@ -139,6 +139,7 @@ fun BookDetailScreen(
                             canReserve = s.canReserve,
                             activeBooks = s.activeBooks,
                             busy = vm.actionLoading,
+                            memberActive = vm.accountStatus == null || vm.accountStatus == "active",
                             onLogin = onNeedLogin,
                             onReserve = { showReserveDialog = true },
                             onCancelReservation = vm::cancelReservation,
@@ -400,6 +401,7 @@ private fun ActionBlock(
     canReserve: Boolean,
     activeBooks: Int,
     busy: Boolean,
+    memberActive: Boolean,
     onLogin: () -> Unit,
     onReserve: () -> Unit,
     onCancelReservation: () -> Unit,
@@ -407,6 +409,13 @@ private fun ActionBlock(
     onSaveToList: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (loggedIn && !memberActive) {
+            Text(
+                "Your membership is not active, so borrowing, reservations and reviews are locked.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         if (!loggedIn) {
             if (availableCopies > 0) {
                 Text(
@@ -461,7 +470,7 @@ private fun ActionBlock(
             } else {
                 Button(
                     onClick = onReserve,
-                    enabled = !busy,
+                    enabled = !busy && memberActive,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Reserve this book")
@@ -469,14 +478,14 @@ private fun ActionBlock(
             }
             OutlinedButton(
                 onClick = onWriteReview,
-                enabled = !busy,
+                enabled = !busy && memberActive,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (hasReview) "Edit review" else "Write a review")
             }
             OutlinedButton(
                 onClick = onSaveToList,
-                enabled = !busy,
+                enabled = !busy && memberActive,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Save to reading list")

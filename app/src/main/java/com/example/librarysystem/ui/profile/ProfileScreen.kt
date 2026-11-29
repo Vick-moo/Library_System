@@ -30,8 +30,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,7 +64,8 @@ fun ProfileScreen(
     onSwitchMode: () -> Unit = {},
     onOpenReadingLists: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    fullName: String? = null
+    fullName: String? = null,
+    accountStatus: String? = null
 ) {
     val isStudent = "student" in roles
     val canSwitch = staffRole != null && isStudent
@@ -98,8 +101,13 @@ fun ProfileScreen(
                     email = loggedInEmail,
                     isStudent = isStudent,
                     staffRole = staffRole,
-                    staffMode = staffMode
+                    staffMode = staffMode,
+                    accountStatus = accountStatus
                 )
+
+                if (accountStatus != null && accountStatus != "active") {
+                    StatusWarning(accountStatus)
+                }
 
                 if (isStudent) {
                     SectionLabel("Your library")
@@ -231,7 +239,8 @@ private fun IdentityCard(
     email: String,
     isStudent: Boolean,
     staffRole: String?,
-    staffMode: Boolean
+    staffMode: Boolean,
+    accountStatus: String?
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -263,12 +272,21 @@ private fun IdentityCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    contentDescription = "Account active",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+                if (accountStatus == null || accountStatus == "active") {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = "Account active",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Warning,
+                        contentDescription = statusLabel(accountStatus),
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -300,6 +318,55 @@ private fun Pill(text: String, emphasised: Boolean = false) {
 }
 
 // ---- Building blocks --------------------------------------------------------
+
+@Composable
+private fun StatusWarning(status: String) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Membership ${statusLabel(status).lowercase()}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            Text(
+                statusMessage(status),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+private fun statusLabel(status: String): String = when (status) {
+    "pending" -> "Pending"
+    "expired" -> "Expired"
+    "suspended" -> "Suspended"
+    "active" -> "Active"
+    else -> status.replaceFirstChar { it.uppercase() }
+}
+
+private fun statusMessage(status: String): String = when (status) {
+    "pending" -> "You can browse the catalogue, but borrowing, reservations and reviews stay locked until library staff approve your membership."
+    "expired" -> "You can still sign in, view your history and update your contact details, but you cannot borrow, reserve or review."
+    "suspended" -> "Borrowing, reservations and reviews are locked. Please speak to the staff at the library counter."
+    else -> "Some actions are unavailable while your membership is $status."
+}
 
 @Composable
 private fun SectionLabel(text: String) {

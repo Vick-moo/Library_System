@@ -36,6 +36,9 @@ class AuthViewModel : ViewModel() {
 
     /** Display name from `account.full_name`, used by the profile header. */
     var fullName by mutableStateOf<String?>(null)
+
+    /** pending / active / expired / suspended. Drives what the UI allows. */
+    var accountStatus by mutableStateOf<String?>(null)
         private set
     var roles by mutableStateOf(setOf<String>())
         private set
@@ -233,6 +236,7 @@ class AuthViewModel : ViewModel() {
                 roles = emptySet()
                 staffRole = null
                 fullName = null
+                accountStatus = null
                 pendingEmail = null
                 codeSent = false
             }
@@ -259,6 +263,11 @@ class AuthViewModel : ViewModel() {
                 }
                 fullName = if (em != null) {
                     try { AuthRepository.myFullName() } catch (_: Exception) { null }
+                } else {
+                    null
+                }
+                accountStatus = if (em != null) {
+                    try { AuthRepository.myAccountStatus() } catch (_: Exception) { null }
                 } else {
                     null
                 }
