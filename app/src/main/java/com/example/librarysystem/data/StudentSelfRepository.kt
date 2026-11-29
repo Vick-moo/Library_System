@@ -111,7 +111,7 @@ object StudentSelfRepository {
         // Join by hand: borrow_record -> book_copy -> book.
         val copyIds = rows.map { it.copyId }.distinct()
         val copies = supabase.from("book_copy")
-            .select(columns = Columns.list("copy_id", "book_id")) {
+            .select(columns = Columns.list("copy_id", "copy_no", "book_id")) {
                 filter { isIn("copy_id", copyIds) }
             }
             .decodeList<MyCopyRow>()

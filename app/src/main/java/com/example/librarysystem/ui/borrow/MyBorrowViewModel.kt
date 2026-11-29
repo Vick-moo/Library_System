@@ -57,8 +57,6 @@ class MyBorrowViewModel : ViewModel() {
     var busy: Boolean by mutableStateOf(false)
         private set
 
-    init { load() }
-
     fun load() {
         viewModelScope.launch {
             state = MyBorrowUiState.Loading

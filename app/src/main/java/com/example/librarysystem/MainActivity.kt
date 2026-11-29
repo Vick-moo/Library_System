@@ -221,7 +221,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                 } else {
                     MyBorrowScreen(
                         onOpenCalendar = { go("calendar") },
-                        onBrowseBooks = { goTab("home") }
+                        onOpenBook = ::openBook
                     )
                 }
                 "calendar" -> BookingCalendarScreen(onBack = ::back)
