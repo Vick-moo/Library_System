@@ -127,20 +127,23 @@ object StudentSelfRepository {
 
         val fines = runCatching {
             supabase.from("fine")
-                .select(columns = Columns.list("borrow_id", "amount")) {
+                .select(columns = Columns.list("borrow_id", "fine_type", "amount")) {
                     filter { isIn("borrow_id", rows.map { it.borrowId }) }
                 }
                 .decodeList<MyBorrowFineRow>()
         }.getOrDefault(emptyList())
         val fineByBorrow = fines.filter { it.borrowId != null }
             .groupBy { it.borrowId!! }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .mapValues { (_, list) ->
+                list.sumOf { it.amount } to list.mapNotNull { it.fineType }.distinct()
+            }
 
         return rows.mapNotNull { row ->
             val copy = copyById[row.copyId] ?: return@mapNotNull null
             val book = bookById[copy.bookId] ?: return@mapNotNull null
             val start = runCatching { LocalDate.parse(row.borrowDate) }.getOrNull()
                 ?: return@mapNotNull null
+            val fine = fineByBorrow[row.borrowId]
             LoanHistory(
                 borrowId = row.borrowId,
                 bookId = book.bookId,
@@ -150,7 +153,8 @@ object StudentSelfRepository {
                 returnDate = row.returnDate?.let { raw ->
                     runCatching { LocalDate.parse(raw) }.getOrNull()
                 },
-                fines = fineByBorrow[row.borrowId] ?: 0.0
+                fines = fine?.first ?: 0.0,
+                fineTypes = fine?.second ?: emptyList()
             )
         }
     }

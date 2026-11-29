@@ -15,11 +15,24 @@ data class ActiveLoan(
     @SerialName("due_date") val dueDate: String,
     @SerialName("overdue_days") val overdueDays: Int = 0,
     @SerialName("unpaid_fine") val unpaidFine: Double = 0.0,
+    /** Comma-separated `fine_type` values behind [unpaidFine], e.g. "damage, overdue". */
+    @SerialName("unpaid_types") val unpaidTypes: String? = null,
     @SerialName("book_price") val bookPrice: Double = 0.0
 ) {
     val isOverdue: Boolean get() = overdueDays > 0
     val hasUnpaidFine: Boolean get() = unpaidFine > 0.0
+    val unpaidReason: String? get() = fineReasonLabel(unpaidTypes)
 }
+
+/** "damage, overdue" (raw `fine_type` values) → "Damage · Overdue". */
+fun fineReasonLabel(raw: String?): String? =
+    raw?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.map { it.replaceFirstChar { c -> c.uppercase() } }
+        ?.distinct()
+        ?.joinToString(" · ")
+        ?.ifBlank { null }
 
 @Serializable
 data class AvailableCopy(
@@ -36,11 +49,14 @@ data class StudentCard(
     @SerialName("full_name") val fullName: String,
     @SerialName("active_loans") val activeLoans: Int = 0,
     @SerialName("reserved_count") val reservedCount: Int = 0,
-    @SerialName("unpaid_fines") val unpaidFines: Double = 0.0
+    @SerialName("unpaid_fines") val unpaidFines: Double = 0.0,
+    /** Comma-separated `fine_type` values behind [unpaidFines], e.g. "damage, overdue". */
+    @SerialName("unpaid_types") val unpaidTypes: String? = null
 ) {
     /** The library caps loans + active reservations at 2 per student. */
     val totalHeld: Int get() = activeLoans + reservedCount
     val atLimit: Boolean get() = totalHeld >= 2
+    val unpaidReason: String? get() = fineReasonLabel(unpaidTypes)
 }
 
 @Serializable

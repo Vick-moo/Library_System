@@ -174,8 +174,9 @@ class BorrowDeskViewModel : ViewModel() {
             return
         }
         if (card.unpaidFines > 0) {
-            snackbar = "Student has RM %.2f unpaid fines. Settle them in Fines first."
-                .format(card.unpaidFines)
+            snackbar = "Student has RM %.2f unpaid fines".format(card.unpaidFines) +
+                (card.unpaidReason?.let { " ($it)" } ?: "") +
+                ". Settle them in Fines first."
             return
         }
         if (card.activeLoans >= 2) {

@@ -315,7 +315,8 @@ private fun HistoryRow(entry: LoanHistory) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Fine RM %.2f".format(entry.fines),
+                    "Fine RM %.2f".format(entry.fines) +
+                        if (entry.fineReason.isNotBlank()) " · ${entry.fineReason}" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (entry.hasFine) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant

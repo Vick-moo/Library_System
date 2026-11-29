@@ -26,10 +26,11 @@ data class MyHistoryRow(
     @SerialName("return_date") val returnDate: String? = null
 )
 
-/** Fine attached to a past loan, summed per borrow in the history list. */
+/** One fine booked against a past loan (several may share the same borrow). */
 @Serializable
 data class MyBorrowFineRow(
     @SerialName("borrow_id") val borrowId: String? = null,
+    @SerialName("fine_type") val fineType: String? = null,
     val amount: Double = 0.0
 )
 
@@ -135,7 +136,23 @@ data class LoanHistory(
     val borrowDate: LocalDate,
     val returnDate: LocalDate?,
     /** All fines booked against this loan (overdue / damage / lost), 0.0 when none. */
-    val fines: Double
+    val fines: Double,
+    /** Raw `fine_type` values behind [fines], e.g. ["overdue", "damage"]. */
+    val fineTypes: List<String> = emptyList()
 ) {
     val hasFine: Boolean get() = fines > 0.0
+
+    /** Short reason shown next to the amount, e.g. "Overdue · Damage". */
+    val fineReason: String
+        get() = fineTypes
+            .map {
+                when (it) {
+                    "overdue" -> "Overdue"
+                    "damage" -> "Damage"
+                    "lost" -> "Lost"
+                    else -> it.replaceFirstChar { c -> c.uppercase() }
+                }
+            }
+            .distinct()
+            .joinToString(" · ")
 }

@@ -228,7 +228,8 @@ private fun BorrowTab(vm: BorrowDeskViewModel) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         if (card.unpaidFines > 0) {
-                                            "Unpaid fines: RM %.2f".format(card.unpaidFines)
+                                            "Unpaid fines: RM %.2f".format(card.unpaidFines) +
+                                                (card.unpaidReason?.let { " · $it" } ?: "")
                                         } else {
                                             "No unpaid fines"
                                         },
@@ -512,7 +513,9 @@ private fun LoanRow(
             if (loan.hasUnpaidFine) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Unpaid fine RM %.2f — settle before returning".format(loan.unpaidFine),
+                    "Unpaid fine RM %.2f".format(loan.unpaidFine) +
+                        (loan.unpaidReason?.let { " · $it" } ?: "") +
+                        " — settle before returning",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
@@ -596,8 +599,9 @@ private fun FineGateDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Collect RM %.2f at the counter, then mark it paid in Fines. "
-                        .format(gate.amount) +
+                    "Collect RM %.2f".format(gate.amount) +
+                        (gate.loan.unpaidReason?.let { " ($it)" } ?: "") +
+                        " at the counter, then mark it paid in Fines. " +
                         "The book can only be returned after the fine is cleared.",
                     style = MaterialTheme.typography.bodyMedium
                 )
