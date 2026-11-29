@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 
 import androidx.compose.material.icons.filled.QrCodeScanner
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +74,9 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 import com.example.librarysystem.ui.damage.DamageTab
 import com.example.librarysystem.ui.fines.FineTab
 import android.content.res.Configuration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -483,60 +488,86 @@ private fun LoanRow(
     onReturn: () -> Unit,
     onDamage: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                loan.bookTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                "${loan.studentName} (${loan.studentNo}) · ${loan.copyNo}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                if (loan.isOverdue) "Due ${loan.dueDate} · ${loan.overdueDays} day(s) late"
-                else "Due ${loan.dueDate}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (loan.isOverdue) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (loan.hasUnpaidFine) {
-                Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    "Unpaid fine RM %.2f".format(loan.unpaidFine) +
-                        (loan.unpaidReason?.let { " · $it" } ?: "") +
-                        " — settle before returning",
-                    style = MaterialTheme.typography.labelSmall,
+                    loan.bookTitle,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.errorContainer)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${loan.studentName} (${loan.studentNo}) · ${loan.copyNo}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (loan.isOverdue) {
+                        "Due ${prettyDate(loan.dueDate)} · " +
+                            "${loan.overdueDays} ${dayWord(loan.overdueDays)} late"
+                    } else {
+                        "Due ${prettyDate(loan.dueDate)}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (loan.isOverdue) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                OutlinedButton(onClick = onReturn, enabled = !busy) {
+                    Text("Return")
+                }
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onDamage,
+                    enabled = !busy,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Damage")
+                }
+            }
         }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            OutlinedButton(onClick = onReturn, enabled = !busy) {
-                Text("Return")
-            }
-            TextButton(onClick = onDamage, enabled = !busy) {
-                Text("Damage", style = MaterialTheme.typography.labelSmall)
-            }
+        if (loan.hasUnpaidFine) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Unpaid fine RM %.2f".format(loan.unpaidFine) +
+                    (loan.unpaidReason?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
         }
     }
 }
+
+/** "2026-11-13" → "13 Nov 2026". */
+private fun prettyDate(raw: String): String {
+    if (raw.isBlank()) return raw
+    return try {
+        LocalDate.parse(raw.take(10))
+            .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+    } catch (_: Exception) {
+        raw.take(10)
+    }
+}
+
+private fun dayWord(days: Int): String = if (days == 1) "day" else "days"
 
 // ------------------------------------------------------------------- dialogs
 
@@ -560,9 +591,10 @@ private fun ReturnConfirmDialog(
                 )
                 Text(
                     if (loan.isOverdue) {
-                        "Due ${loan.dueDate} · ${loan.overdueDays} day(s) late"
+                        "Due ${prettyDate(loan.dueDate)} · " +
+                            "${loan.overdueDays} ${dayWord(loan.overdueDays)} late"
                     } else {
-                        "Due ${loan.dueDate} · on time"
+                        "Due ${prettyDate(loan.dueDate)} · on time"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (loan.isOverdue) MaterialTheme.colorScheme.error
@@ -592,7 +624,8 @@ private fun FineGateDialog(
             Column {
                 Text(
                     if (gate.overdueDays > 0) {
-                        "\"${gate.loan.bookTitle}\" is ${gate.overdueDays} day(s) late."
+                        "\"${gate.loan.bookTitle}\" is ${gate.overdueDays} " +
+                            "${dayWord(gate.overdueDays)} late."
                     } else {
                         "\"${gate.loan.bookTitle}\" still carries an unpaid fine."
                     }
