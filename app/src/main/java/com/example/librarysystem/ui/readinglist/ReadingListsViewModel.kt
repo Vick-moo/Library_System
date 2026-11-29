@@ -109,6 +109,7 @@ class ReadingListsViewModel : ViewModel() {
     private fun friendly(e: Exception, fallback: String): String {
         val m = (e.message ?: "").lowercase()
         return when {
+            "not_student" in m -> "Only student accounts can keep reading lists."
             "duplicate key" in m || "unique" in m -> "You already have a list with that name."
             "row-level security" in m || "permission denied" in m ->
                 "You are not allowed to do that."

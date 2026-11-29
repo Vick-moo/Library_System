@@ -348,6 +348,7 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
     private fun friendly(e: Exception, fallback: String): String {
         val m = (e.message ?: "").lowercase()
         return when {
+            "not_student" in m -> "Only student accounts can keep reading lists."
             "borrow_limit_reached" in m || "limit" in m ->
                 "You already have 2 books borrowed or reserved. Return one first."
             "copies_available_borrow_at_counter" in m ->

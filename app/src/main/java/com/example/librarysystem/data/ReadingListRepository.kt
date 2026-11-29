@@ -10,7 +10,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-private data class NewFolder(val name: String)
+private data class NewFolder(
+    @SerialName("student_no") val studentNo: String,
+    val name: String
+)
 
 @Serializable
 private data class FolderName(val name: String)
@@ -66,8 +69,15 @@ object ReadingListRepository {
         return folders.map { it to (counts[it.id] ?: 0) }
     }
 
+    /**
+     * `student_no` must be sent explicitly: the column is NOT NULL and the
+     * `rl_own_all` policy checks `student_no = current_student_no()`, so an
+     * insert without it is rejected (403, not a validation error).
+     */
     suspend fun createFolder(name: String) {
-        supabase.from("reading_list").insert(NewFolder(name.trim()))
+        val me = AuthRepository.myStudentNo()
+            ?: throw IllegalStateException("not_student")
+        supabase.from("reading_list").insert(NewFolder(me, name.trim()))
     }
 
     suspend fun renameFolder(listId: String, name: String) {
