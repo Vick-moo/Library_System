@@ -34,7 +34,8 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     staffRole: String? = null,
     staffMode: Boolean = false,
-    onSwitchMode: () -> Unit = {}
+    onSwitchMode: () -> Unit = {},
+    onOpenReadingLists: () -> Unit = {}
 ) {
     val isStudent = "student" in roles
     val canSwitch = staffRole != null && isStudent
@@ -97,6 +98,15 @@ fun ProfileScreen(
                             if (staffMode) "Switch to student view"
                             else "Switch to staff panel"
                         )
+                    }
+                }
+
+                if (isStudent) {
+                    OutlinedButton(
+                        onClick = onOpenReadingLists,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("My reading lists")
                     }
                 }
 

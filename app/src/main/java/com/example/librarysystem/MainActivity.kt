@@ -47,6 +47,8 @@ import com.example.librarysystem.ui.home.HomeScreen
 import com.example.librarysystem.ui.navigation.staffTabs
 import com.example.librarysystem.ui.navigation.studentTabs
 import com.example.librarysystem.ui.profile.ProfileScreen
+import com.example.librarysystem.ui.readinglist.ReadingListDetailScreen
+import com.example.librarysystem.ui.readinglist.ReadingListsScreen
 import com.example.librarysystem.ui.theme.LibrarySystemTheme
 
 class MainActivity : ComponentActivity() {
@@ -76,6 +78,9 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
     var selectedDamageReport by remember { mutableStateOf<com.example.librarysystem.data.model.DamageReport?>(null) }
     /** Bumped on every form entry so a fresh ViewModel is created (no stale draft). */
     var formSeq by remember { mutableStateOf(0) }
+    /** Reading list opened from the Profile tab. */
+    var selectedListId by remember { mutableStateOf<String?>(null) }
+    var selectedListName by remember { mutableStateOf<String?>(null) }
     var pendingRoute by remember { mutableStateOf<String?>(null) }
     var staffMode by remember { mutableStateOf(false) }
     /** One-shot message shown when the staff lands back on the borrow desk. */
@@ -118,7 +123,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         "manage-add", "manage-edit", "manage-copies",
         "manage-copy-edit", "manage-book", "category",
         "damage-form", "damage-search", "damage-edit", "calendar",
-        "label-cart"
+        "label-cart", "reading-lists", "reading-detail"
     )
     // Landscape phones have very little vertical room: icons only, no labels.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -214,6 +219,22 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     )
                 }
                 "calendar" -> BookingCalendarScreen(onBack = ::back)
+                "reading-lists" -> ReadingListsScreen(
+                    onBack = ::back,
+                    onOpenList = { id, name ->
+                        selectedListId = id
+                        selectedListName = name
+                        go("reading-detail")
+                    }
+                )
+                "reading-detail" -> selectedListId?.let { id ->
+                    ReadingListDetailScreen(
+                        listId = id,
+                        folderName = selectedListName ?: "Reading list",
+                        onBack = ::back,
+                        onOpenBook = ::openBook
+                    )
+                }
                 "book" -> selectedBookId?.let { id ->
                     BookDetailScreen(
                         bookId = id,
@@ -325,6 +346,9 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     onSwitchMode = {
                         staffMode = !staffMode
                         goTab(if (staffMode) "borrow-desk" else "home")
+                    },
+                    onOpenReadingLists = {
+                        if (authVm.loggedInEmail == null) go("login") else go("reading-lists")
                     }
                 )
                 else -> HomeScreen()

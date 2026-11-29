@@ -64,6 +64,7 @@ import com.example.librarysystem.data.model.Reservation
 import com.example.librarysystem.data.model.Review
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 import com.example.librarysystem.ui.components.reviewCountLabel
+import com.example.librarysystem.ui.readinglist.AddToReadingListDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +77,7 @@ fun BookDetailScreen(
 ) {
     var showReviewDialog by remember { mutableStateOf(false) }
     var showReserveDialog by remember { mutableStateOf(false) }
+    var showListDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     // Re-entering the same book reuses the cached ViewModel, so refresh silently.
@@ -140,7 +142,11 @@ fun BookDetailScreen(
                             onLogin = onNeedLogin,
                             onReserve = { showReserveDialog = true },
                             onCancelReservation = vm::cancelReservation,
-                            onWriteReview = { showReviewDialog = true }
+                            onWriteReview = { showReviewDialog = true },
+                            onSaveToList = {
+                                vm.loadLists()
+                                showListDialog = true
+                            }
                         )
                     }
                     vm.notice?.let { note ->
@@ -196,6 +202,17 @@ fun BookDetailScreen(
                             showReserveDialog = false
                             vm.reserve(note)
                         }
+                    )
+                }
+
+                if (showListDialog) {
+                    AddToReadingListDialog(
+                        folders = vm.folders,
+                        selected = vm.foldersWithBook,
+                        busy = vm.listBusy,
+                        onToggle = vm::toggleInFolder,
+                        onCreateAndAdd = vm::createFolderAndAdd,
+                        onDismiss = { showListDialog = false }
                     )
                 }
             }
@@ -384,7 +401,8 @@ private fun ActionBlock(
     onLogin: () -> Unit,
     onReserve: () -> Unit,
     onCancelReservation: () -> Unit,
-    onWriteReview: () -> Unit
+    onWriteReview: () -> Unit,
+    onSaveToList: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!loggedIn) {
@@ -453,6 +471,13 @@ private fun ActionBlock(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (hasReview) "Edit review" else "Write a review")
+            }
+            OutlinedButton(
+                onClick = onSaveToList,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save to reading list")
             }
         }
     }

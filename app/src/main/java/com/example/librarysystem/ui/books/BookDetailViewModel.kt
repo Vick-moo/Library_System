@@ -8,8 +8,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.librarysystem.data.AuthRepository
 import com.example.librarysystem.data.BookRepository
+import com.example.librarysystem.data.ReadingListRepository
 import com.example.librarysystem.data.model.Book
 import com.example.librarysystem.data.model.BookReviewRow
+import com.example.librarysystem.data.model.ReadingListFolder
 import com.example.librarysystem.data.model.Reservation
 import com.example.librarysystem.data.model.Review
 import kotlinx.coroutines.launch
@@ -59,8 +61,20 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
     var reportedIds by mutableStateOf(setOf<String>())
         private set
 
+    /** The student's reading lists, for the "save to list" dialog. */
+    var folders by mutableStateOf<List<ReadingListFolder>>(emptyList())
+        private set
+
+    /** Folder ids that already contain this book. */
+    var foldersWithBook by mutableStateOf(setOf<String>())
+        private set
+
+    var listBusy by mutableStateOf(false)
+        private set
+
     init {
         load()
+        loadLists()
     }
 
     fun refresh() {
@@ -259,6 +273,73 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
                 notice = friendly(e, "Could not report this comment. Try again.")
             } finally {
                 actionLoading = false
+            }
+        }
+    }
+
+    // ---- Reading lists (M3) ------------------------------------------------
+
+    /** Reload this student's lists and which of them already hold this book. */
+    fun loadLists() {
+        viewModelScope.launch {
+            try {
+                folders = ReadingListRepository.myFolders()
+                foldersWithBook = ReadingListRepository.foldersContaining(bookId)
+            } catch (_: Exception) {
+                // A guest simply has no lists; keep the dialog empty rather than erroring.
+            }
+        }
+    }
+
+    /** Checkbox toggled in the "save to list" dialog. Saves straight away. */
+    fun toggleInFolder(listId: String, add: Boolean) {
+        val me = studentNo ?: run {
+            notice = "Please login first."
+            return
+        }
+        listBusy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                if (add) {
+                    ReadingListRepository.addBook(listId, bookId)
+                } else {
+                    ReadingListRepository.removeBook(listId, bookId)
+                }
+                foldersWithBook = ReadingListRepository.foldersContaining(bookId)
+                notice = if (add) "Added to your reading list." else "Removed from your reading list."
+            } catch (e: Exception) {
+                notice = friendly(e, "Could not update your list. Try again.")
+            } finally {
+                listBusy = false
+            }
+        }
+    }
+
+    /** Create a list from inside the dialog, then put this book in it. */
+    fun createFolderAndAdd(name: String) {
+        val me = studentNo ?: run {
+            notice = "Please login first."
+            return
+        }
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        listBusy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                ReadingListRepository.createFolder(clean)
+                val created = ReadingListRepository.myFolders().firstOrNull { it.name == clean }
+                if (created != null) {
+                    ReadingListRepository.addBook(created.id, bookId)
+                }
+                folders = ReadingListRepository.myFolders()
+                foldersWithBook = ReadingListRepository.foldersContaining(bookId)
+                notice = "List created and book added."
+            } catch (e: Exception) {
+                notice = friendly(e, "Could not create the list. Try again.")
+            } finally {
+                listBusy = false
             }
         }
     }
