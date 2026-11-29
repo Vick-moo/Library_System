@@ -39,7 +39,8 @@ private data class ItemListRef(@SerialName("list_id") val listId: String)
 private data class BookLite(
     @SerialName("book_id") val bookId: String,
     val title: String,
-    val author: String? = null
+    val author: String? = null,
+    @SerialName("cover_url") val coverUrl: String? = null
 )
 
 /**
@@ -105,7 +106,7 @@ object ReadingListRepository {
 
         val books = try {
             supabase.from("book")
-                .select(columns = Columns.list("book_id", "title", "author")) {
+                .select(columns = Columns.list("book_id", "title", "author", "cover_url")) {
                     filter { isIn("book_id", rows.map { it.bookId }.distinct()) }
                 }
                 .decodeList<BookLite>()
@@ -120,6 +121,7 @@ object ReadingListRepository {
                 bookId = row.bookId,
                 title = book?.title ?: "Unknown title",
                 author = book?.author,
+                coverUrl = book?.coverUrl,
                 status = row.readingStatus,
                 note = row.note
             )

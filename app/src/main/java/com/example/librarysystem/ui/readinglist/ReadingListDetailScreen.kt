@@ -1,18 +1,24 @@
 package com.example.librarysystem.ui.readinglist
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,15 +38,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.librarysystem.data.model.ReadingListItem
 import com.example.librarysystem.data.model.ReadingStatus
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 
-/** One folder: each entry can be moved through want/reading/finished, annotated or removed. */
+/**
+ * One folder, presented like the Home shelves: cover first, then title and author.
+ * Tapping a cover opens the entry's actions (status, note, remove, open book).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingListDetailScreen(
@@ -51,6 +65,7 @@ fun ReadingListDetailScreen(
         ReadingListDetailViewModel(listId)
     }
 ) {
+    var actionTarget by remember { mutableStateOf<ReadingListItem?>(null) }
     var noteTarget by remember { mutableStateOf<ReadingListItem?>(null) }
     val context = LocalContext.current
 
@@ -89,25 +104,35 @@ fun ReadingListDetailScreen(
                         )
                     }
                 } else {
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize().padding(padding),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(s.items, key = { it.bookId }) { item ->
-                            EntryCard(
-                                item = item,
-                                busy = vm.busy,
-                                onOpen = { onOpenBook(item.bookId) },
-                                onStatus = { status -> vm.setStatus(item.bookId, status) },
-                                onNote = { noteTarget = item },
-                                onRemove = { vm.remove(item.bookId) }
-                            )
+                            ReadingListCard(item = item, onClick = { actionTarget = item })
                         }
                     }
                 }
             }
         }
+    }
+
+    actionTarget?.let { item ->
+        EntryActionsDialog(
+            item = item,
+            busy = vm.busy,
+            onStatus = { status -> vm.setStatus(item.bookId, status) },
+            onNote = { noteTarget = item },
+            onRemove = {
+                vm.remove(item.bookId)
+                actionTarget = null
+            },
+            onOpenBook = { onOpenBook(item.bookId) },
+            onDismiss = { actionTarget = null }
+        )
     }
 
     noteTarget?.let { item ->
@@ -124,63 +149,150 @@ fun ReadingListDetailScreen(
     }
 }
 
+/** Cover card in the same shape as the Home shelves. */
 @Composable
-private fun EntryCard(
-    item: ReadingListItem,
-    busy: Boolean,
-    onOpen: () -> Unit,
-    onStatus: (String) -> Unit,
-    onNote: () -> Unit,
-    onRemove: () -> Unit
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                item.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().clickable { onOpen() }
-            )
-            item.author?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun ReadingListCard(item: ReadingListItem, onClick: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
+        Column(Modifier.padding(8.dp)) {
+            val cover = item.coverUrl
+            if (!cover.isNullOrBlank()) {
+                AsyncImage(
+                    model = cover,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(8.dp))
                 )
-            }
-
-            Row(
-                modifier = Modifier.padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ReadingStatus.all.forEach { status ->
-                    FilterChip(
-                        selected = item.status == status,
-                        onClick = { if (!busy && item.status != status) onStatus(status) },
-                        label = { Text(ReadingStatus.label(status)) },
-                        enabled = !busy
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        item.title.take(1).uppercase(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            item.note?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                item.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            item.author?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onNote, enabled = !busy) {
-                    Text(if (item.note.isNullOrBlank()) "Add note" else "Edit note")
-                }
-                TextButton(onClick = onRemove, enabled = !busy) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
-                }
-            }
+            Spacer(Modifier.height(6.dp))
+            StatusPill(item.status)
         }
     }
+}
+
+@Composable
+private fun StatusPill(status: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            ReadingStatus.label(status),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun EntryActionsDialog(
+    item: ReadingListItem,
+    busy: Boolean,
+    onStatus: (String) -> Unit,
+    onNote: () -> Unit,
+    onRemove: () -> Unit,
+    onOpenBook: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column {
+                item.author?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    "Reading status",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReadingStatus.all.forEach { status ->
+                        FilterChip(
+                            selected = item.status == status,
+                            enabled = !busy,
+                            onClick = { if (item.status != status) onStatus(status) },
+                            label = { Text(shortStatus(status)) }
+                        )
+                    }
+                }
+
+                item.note?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = onNote, enabled = !busy) {
+                        Text(if (item.note.isNullOrBlank()) "Add note" else "Edit note")
+                    }
+                    TextButton(onClick = onRemove, enabled = !busy) {
+                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onOpenBook) { Text("Open book") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Close") }
+        }
+    )
+}
+
+private fun shortStatus(status: String): String = when (status) {
+    ReadingStatus.WANT -> "Want"
+    ReadingStatus.READING -> "Reading"
+    ReadingStatus.FINISHED -> "Done"
+    else -> status
 }
 
 @Composable
