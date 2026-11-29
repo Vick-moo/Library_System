@@ -47,6 +47,9 @@ sealed interface MyBorrowUiState {
  * M5 student side — "Borrow" tab (SYSTEM-SPEC §5.5/5.6):
  * one "My loans" list holding both borrowed books and active reservations,
  * followed by the closed-loan history.
+ *
+ * The last successful snapshot stays on screen while a new one is fetched,
+ * so re-entering the tab no longer flashes a full-screen spinner.
  */
 class MyBorrowViewModel : ViewModel() {
 
@@ -57,12 +60,26 @@ class MyBorrowViewModel : ViewModel() {
     var busy: Boolean by mutableStateOf(false)
         private set
 
-    fun load() {
+    /** True while a pull-to-refresh is running (drives the indicator). */
+    var refreshing: Boolean by mutableStateOf(false)
+        private set
+
+    /** Entering the tab: silent reload when a cached snapshot already exists. */
+    fun load() = fetch(showLoading = state !is MyBorrowUiState.Ready)
+
+    /** Pull-to-refresh: keep the cached list visible, just spin the indicator. */
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        fetch(showLoading = false)
+    }
+
+    private fun fetch(showLoading: Boolean) {
         viewModelScope.launch {
-            state = MyBorrowUiState.Loading
-            state = try {
+            if (showLoading) state = MyBorrowUiState.Loading
+            try {
                 val studentNo = AuthRepository.myStudentNo()
-                if (studentNo == null) {
+                val next = if (studentNo == null) {
                     MyBorrowUiState.Ready(emptyList(), 0.0, emptyList(), emptyList())
                 } else {
                     val alertD = async { runCatching { StudentSelfRepository.myAlert() }.getOrNull() }
@@ -104,8 +121,15 @@ class MyBorrowViewModel : ViewModel() {
                         history = historyD.await()
                     )
                 }
+                state = next
             } catch (e: Exception) {
-                MyBorrowUiState.Error(e.message ?: "Could not load")
+                if (state is MyBorrowUiState.Ready) {
+                    notice = "Could not refresh. Pull down to try again."
+                } else {
+                    state = MyBorrowUiState.Error(e.message ?: "Could not load")
+                }
+            } finally {
+                refreshing = false
             }
         }
     }

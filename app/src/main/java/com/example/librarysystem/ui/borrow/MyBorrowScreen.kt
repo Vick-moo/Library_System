@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -43,8 +44,8 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 /**
  * M5 student "Borrow" tab: one "My loans" list holding borrowed books and active
  * reservations (they share the limit of 2), followed by the closed-loan history.
- * Tapping a row opens the book detail page. Guest (logged out) → login prompt,
- * handled by MainActivity routing.
+ * Tapping a row opens the book detail page. The last snapshot is kept while a new
+ * one loads, and pull-to-refresh re-fetches on demand.
  */
 @Composable
 fun MyBorrowScreen(
@@ -52,7 +53,7 @@ fun MyBorrowScreen(
     onOpenBook: (String) -> Unit = {},
     vm: MyBorrowViewModel = viewModel()
 ) {
-    // Reload every time the tab is entered so a fresh borrow/reservation shows up.
+    // Reload every time the tab is entered; cached rows stay visible (no spinner flash).
     LaunchedEffect(Unit) { vm.load() }
     Scaffold(
         topBar = {
@@ -80,89 +81,98 @@ fun MyBorrowScreen(
                 val activeReservations = s.reservations.filter {
                     it.reservation.status in ACTIVE_RESERVATION_STATUSES
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                PullToRefreshBox(
+                    isRefreshing = vm.refreshing,
+                    onRefresh = vm::refresh,
+                    modifier = Modifier.fillMaxSize().padding(padding)
                 ) {
-                    // ---- loans + reservations ----
-                    item {
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 16.dp)
+                    ) {
+                        // ---- loans + reservations ----
+                        item {
+                            Column {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "My loans",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "${s.activeCount}/$LOAN_LIMIT",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    "My loans",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "${s.activeCount}/$LOAN_LIMIT",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    "Loans and reservations share the limit of $LOAN_LIMIT.",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(
-                                "Loans and reservations share the limit of $LOAN_LIMIT.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                    }
-                    if (s.loans.isEmpty() && activeReservations.isEmpty()) {
-                        item {
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Text("No books on loan or reserved.", style = MaterialTheme.typography.bodyMedium)
-                                    if (s.unpaidTotal > 0) {
-                                        Spacer(Modifier.height(4.dp))
+                        if (s.loans.isEmpty() && activeReservations.isEmpty()) {
+                            item {
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp)) {
                                         Text(
-                                            "Unpaid fines: RM %.2f — clear at the counter before borrowing."
-                                                .format(s.unpaidTotal),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error
+                                            "No books on loan or reserved.",
+                                            style = MaterialTheme.typography.bodyMedium
                                         )
+                                        if (s.unpaidTotal > 0) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "Unpaid fines: RM %.2f — clear at the counter before borrowing."
+                                                    .format(s.unpaidTotal),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    items(s.loans, key = { "loan-${it.borrowId}" }) { loan ->
-                        LoanRow(loan, onClick = { onOpenBook(loan.bookId) })
-                    }
-                    items(activeReservations, key = { "res-${it.reservation.id}" }) { item ->
-                        ReservationListRow(item, onClick = { onOpenBook(item.reservation.bookId) })
-                    }
+                        items(s.loans, key = { "loan-${it.borrowId}" }) { loan ->
+                            LoanRow(loan, onClick = { onOpenBook(loan.bookId) })
+                        }
+                        items(activeReservations, key = { "res-${it.reservation.id}" }) { item ->
+                            ReservationListRow(item, onClick = { onOpenBook(item.reservation.bookId) })
+                        }
 
-                    // ---- history ----
-                    item {
-                        Text(
-                            "History",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    if (s.history.isEmpty()) {
+                        // ---- history ----
                         item {
-                            Card(Modifier.fillMaxWidth()) {
-                                Text(
-                                    "No past loans yet.",
-                                    Modifier.padding(14.dp),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                            Text(
+                                "History",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (s.history.isEmpty()) {
+                            item {
+                                Card(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        "No past loans yet.",
+                                        Modifier.padding(14.dp),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                             }
                         }
-                    }
-                    items(s.history, key = { "hist-${it.borrowId}" }) { entry ->
-                        HistoryRow(entry)
-                    }
+                        items(s.history, key = { "hist-${it.borrowId}" }) { entry ->
+                            HistoryRow(entry)
+                        }
 
-                    vm.notice?.let { note ->
-                        item { Text(note, color = MaterialTheme.colorScheme.primary) }
+                        vm.notice?.let { note ->
+                            item { Text(note, color = MaterialTheme.colorScheme.primary) }
+                        }
+                        item { Spacer(Modifier.height(8.dp)) }
                     }
-                    item { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
