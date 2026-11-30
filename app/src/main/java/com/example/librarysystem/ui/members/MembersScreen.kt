@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -148,6 +153,7 @@ fun MemberDetailScreen(
     }
 ) {
     val context = LocalContext.current
+    var showAnonymise by remember { mutableStateOf(false) }
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -189,6 +195,16 @@ fun MemberDetailScreen(
                         busy = vm.busy,
                         onSet = { vm.setStatus(it) }
                     )
+
+                    if (s.detail.summary.status == "expired") {
+                        OutlinedButton(
+                            onClick = { showAnonymise = true },
+                            enabled = !vm.busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Anonymise records", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
 
                 if (s.detail.unpaidFines > 0.0) {
@@ -211,6 +227,40 @@ fun MemberDetailScreen(
                 }
             }
         }
+    }
+
+    if (showAnonymise) {
+        val ready = vm.state as? MemberDetailUiState.Ready
+        AlertDialog(
+            onDismissRequest = { if (!vm.busy) showAnonymise = false },
+            title = { Text("Anonymise this member?") },
+            text = {
+                Text(
+                    buildString {
+                        append("The name, phone, email and login are removed permanently. ")
+                        append("Borrowing records stay, under the student number, so reports are unaffected.")
+                        ready?.detail?.summary?.studentNo?.let {
+                            append("\n\nStudent number kept: ")
+                            append(it)
+                        }
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAnonymise = false
+                        vm.anonymise { onBack() }
+                    },
+                    enabled = !vm.busy
+                ) { Text("Anonymise", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAnonymise = false }, enabled = !vm.busy) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

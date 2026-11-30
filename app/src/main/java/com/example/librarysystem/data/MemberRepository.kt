@@ -1,8 +1,10 @@
 package com.example.librarysystem.data
 
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -232,5 +234,17 @@ object MemberRepository {
         supabase.from("account").update(StatusUpdate(status)) {
             filter { eq("account_id", accountId) }
         }
+    }
+
+    /**
+     * Removes the person, keeps the transactions. Only works on an expired
+     * membership with no open loans; the student row and its borrowing history
+     * survive under the student number.
+     */
+    suspend fun anonymise(accountId: String) {
+        supabase.postgrest.rpc(
+            "anonymise_member",
+            mapOf("p_account_id" to accountId)
+        )
     }
 }

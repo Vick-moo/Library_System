@@ -123,10 +123,36 @@ class MemberDetailViewModel(private val accountId: String) : ViewModel() {
         }
     }
 
+    /**
+     * Removes the person but keeps their borrowing history.
+     * Blocked for your own account and for anyone still holding books.
+     */
+    fun anonymise(onDone: () -> Unit = {}) {
+        if (isSelf) {
+            notice = "You cannot anonymise your own account."
+            return
+        }
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                MemberRepository.anonymise(accountId)
+                onDone()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun friendly(e: Exception): String {
         val m = (e.message ?: "").lowercase()
         return when {
-            "row-level security" in m || "permission denied" in m ->
+            "must_be_expired" in m -> "Only an expired membership can be anonymised."
+            "open_loans" in m -> "This member still has books on loan."
+            "is_staff" in m -> "Staff accounts cannot be anonymised."
+            "staff_only" in m || "row-level security" in m || "permission denied" in m ->
                 "Only library staff can change a membership."
             ErrorText.isNetwork(e) -> ErrorText.OFFLINE
             else -> "Could not update this membership. Try again."
