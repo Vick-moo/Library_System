@@ -59,6 +59,28 @@ class ModerationViewModel : ViewModel() {
         }
     }
 
+    /** Same action applied to several reviews; one reload at the end. */
+    fun batchAct(ids: List<String>, status: String, reason: String? = null) {
+        if (ids.isEmpty()) return
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                ids.forEach { ModerationRepository.act(it, status, reason) }
+                notice = when (status) {
+                    "published" -> "${ids.size} reviews restored."
+                    "hidden" -> "${ids.size} reviews hidden."
+                    else -> "${ids.size} reviews removed."
+                }
+                load()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun friendly(e: Exception): String {
         val m = (e.message ?: "").lowercase()
         return when {

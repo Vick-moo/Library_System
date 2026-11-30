@@ -1,6 +1,7 @@
 package com.example.librarysystem.ui.moderation
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +45,11 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 
 /**
  * Queue of reviews that need a staff decision: anything already moved out of
- * `published` (auto-flagged by the keyword trigger, or previously moderated)
- * plus published reviews a student reported.
+ * `published` (auto-flagged, or previously moderated) plus published reviews a
+ * student reported.
+ *
+ * "Select" turns the list into checkboxes so several reviews can be hidden,
+ * removed or restored in one action.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +58,9 @@ fun ModerationScreen(
     onOpenTerms: () -> Unit = {},
     vm: ModerationViewModel = viewModel()
 ) {
-    var removeTarget by remember { mutableStateOf<ModerationItem?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var removing by remember { mutableStateOf<List<String>>(emptyList()) }
     val context = LocalContext.current
 
     LaunchedEffect(vm.notice) {
@@ -63,12 +71,66 @@ fun ModerationScreen(
     Scaffold(
         topBar = {
             LibraryTopAppBar(
-                title = "Moderation",
-                onBack = onBack,
+                title = if (selecting) "Selected ${selected.size}" else "Moderation",
+                onBack = {
+                    if (selecting) {
+                        selecting = false
+                        selected = emptySet()
+                    } else {
+                        onBack()
+                    }
+                },
                 actions = {
-                    TextButton(onClick = onOpenTerms) { Text("Words") }
+                    if (!selecting) {
+                        TextButton(onClick = onOpenTerms) { Text("Words") }
+                        TextButton(onClick = { selecting = true }) { Text("Select") }
+                    }
                 }
             )
+        },
+        bottomBar = {
+            if (selecting) {
+                Surface(tonalElevation = 3.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                vm.batchAct(selected.toList(), "published")
+                                selecting = false
+                                selected = emptySet()
+                            },
+                            enabled = selected.isNotEmpty() && !vm.busy
+                        ) { Text("Restore") }
+
+                        TextButton(
+                            onClick = {
+                                vm.batchAct(selected.toList(), "hidden", "Hidden by staff")
+                                selecting = false
+                                selected = emptySet()
+                            },
+                            enabled = selected.isNotEmpty() && !vm.busy
+                        ) { Text("Hide") }
+
+                        TextButton(
+                            onClick = { removing = selected.toList() },
+                            enabled = selected.isNotEmpty() && !vm.busy
+                        ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+
+                        Spacer(Modifier.weight(1f))
+
+                        TextButton(onClick = {
+                            selecting = false
+                            selected = emptySet()
+                        }) { Text("Cancel") }
+                    }
+                }
+            }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
@@ -111,9 +173,18 @@ fun ModerationScreen(
                         ModerationCard(
                             item = item,
                             busy = vm.busy,
+                            selecting = selecting,
+                            checked = item.reviewId in selected,
+                            onToggleSelect = {
+                                selected = if (item.reviewId in selected) {
+                                    selected - item.reviewId
+                                } else {
+                                    selected + item.reviewId
+                                }
+                            },
                             onRestore = { vm.act(item.reviewId, "published") },
                             onHide = { vm.act(item.reviewId, "hidden", "Hidden by staff") },
-                            onRemove = { removeTarget = item }
+                            onRemove = { removing = listOf(item.reviewId) }
                         )
                     }
                 }
@@ -121,14 +192,24 @@ fun ModerationScreen(
         }
     }
 
-    removeTarget?.let { item ->
+    if (removing.isNotEmpty()) {
         ReasonDialog(
-            title = "Remove this review?",
-            bookTitle = item.bookTitle,
-            onDismiss = { removeTarget = null },
+            title = if (removing.size == 1) "Remove this review?"
+            else "Remove ${removing.size} reviews?",
+            subtitle = if (removing.size == 1) {
+                (vm.state as? ModerationUiState.Ready)
+                    ?.items?.firstOrNull { it.reviewId == removing.first() }?.bookTitle.orEmpty()
+            } else "All selected reviews will be removed.",
+            onDismiss = { removing = emptyList() },
             onConfirm = { reason ->
-                vm.act(item.reviewId, "removed", reason)
-                removeTarget = null
+                if (removing.size == 1) {
+                    vm.act(removing.first(), "removed", reason)
+                } else {
+                    vm.batchAct(removing, "removed", reason)
+                }
+                removing = emptyList()
+                selecting = false
+                selected = emptySet()
             }
         )
     }
@@ -138,63 +219,83 @@ fun ModerationScreen(
 private fun ModerationCard(
     item: ModerationItem,
     busy: Boolean,
+    selecting: Boolean,
+    checked: Boolean,
+    onToggleSelect: () -> Unit,
     onRestore: () -> Unit,
     onHide: () -> Unit,
     onRemove: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        item.bookTitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "${item.reviewerName} · ${item.studentNo}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusPill(item.status)
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                "${item.rating} ★",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (selecting) Modifier.clickable(enabled = !busy) { onToggleSelect() }
+                else Modifier
             )
-            item.comment?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp)
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+            if (selecting) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = { onToggleSelect() },
+                    enabled = !busy
                 )
+                Spacer(Modifier.width(4.dp))
             }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.bookTitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${item.reviewerName} · ${item.studentNo}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill(item.status)
+                }
 
-            if (item.reportCount > 0) {
                 Text(
-                    buildString {
-                        append("${item.reportCount} report")
-                        if (item.reportCount != 1) append("s")
-                        item.lastReportReason?.takeIf { r -> r.isNotBlank() }?.let {
-                            append(" · “$it”")
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
+                    "${item.rating} ★",
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 6.dp)
                 )
-            }
+                item.comment?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onRestore, enabled = !busy) { Text("Restore") }
-                TextButton(onClick = onHide, enabled = !busy) { Text("Hide") }
-                TextButton(onClick = onRemove, enabled = !busy) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                if (item.reportCount > 0) {
+                    Text(
+                        buildString {
+                            append("${item.reportCount} report")
+                            if (item.reportCount != 1) append("s")
+                            item.lastReportReason?.takeIf { r -> r.isNotBlank() }?.let {
+                                append(" · “$it”")
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+
+                if (!selecting) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = onRestore, enabled = !busy) { Text("Restore") }
+                        TextButton(onClick = onHide, enabled = !busy) { Text("Hide") }
+                        TextButton(onClick = onRemove, enabled = !busy) {
+                            Text("Remove", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }
@@ -222,7 +323,7 @@ private fun StatusPill(status: String) {
 @Composable
 private fun ReasonDialog(
     title: String,
-    bookTitle: String,
+    subtitle: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
@@ -233,7 +334,9 @@ private fun ReasonDialog(
         title = { Text(title) },
         text = {
             Column {
-                Text(bookTitle, style = MaterialTheme.typography.bodySmall)
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { if (it.length <= 200) reason = it },
