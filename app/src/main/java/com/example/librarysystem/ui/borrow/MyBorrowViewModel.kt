@@ -44,9 +44,8 @@ sealed interface MyBorrowUiState {
 }
 
 /**
- * M5 student side — "Borrow" tab (SYSTEM-SPEC §5.5/5.6):
- * one "My loans" list holding both borrowed books and active reservations,
- * followed by the closed-loan history.
+ * M5 student side — "Book" tab (SYSTEM-SPEC §5.5/5.6):
+ * current loans and active reservations are shown separately from closed-loan history.
  *
  * The last successful snapshot stays on screen while a new one is fetched,
  * so re-entering the tab no longer flashes a full-screen spinner.

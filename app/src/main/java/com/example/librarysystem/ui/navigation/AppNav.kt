@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Tab(val route: String, val label: String, val icon: ImageVector) {
     data object Home : Tab("home", "Home", Icons.Filled.Home)
-    data object Borrow : Tab("borrow", "Borrow", Icons.Filled.AutoStories)
+    data object Borrow : Tab("borrow", "Book", Icons.Filled.AutoStories)
     data object Seats : Tab("seats", "Seats", Icons.Filled.EventSeat)
     data object Profile : Tab("profile", "Profile", Icons.Filled.AccountCircle)
 }
