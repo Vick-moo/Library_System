@@ -229,11 +229,15 @@ object MemberRepository {
         }
     }
 
-    /** Staff-only: `account_staff_update` allows this for any staff account. */
+    /** Staff-only RPC: updates the status and writes an audit entry. */
     suspend fun setStatus(accountId: String, status: String) {
-        supabase.from("account").update(StatusUpdate(status)) {
-            filter { eq("account_id", accountId) }
-        }
+        supabase.postgrest.rpc(
+            "set_member_status",
+            mapOf(
+                "p_account_id" to accountId,
+                "p_status" to status
+            )
+        )
     }
 
     /**

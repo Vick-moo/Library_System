@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -162,6 +163,9 @@ fun BookDetailScreen(
                         }
                     }
                     item { DescriptionBlock(s.book) }
+                    s.myReview?.takeIf { it.status != "published" }?.let { mine ->
+                        item { MyReviewStatusCard(mine) }
+                    }
                     item { ReviewsHeader(s.reviews.size) }
                     if (s.reviews.isEmpty()) {
                         item {
@@ -512,6 +516,61 @@ private fun DescriptionBlock(book: Book) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun MyReviewStatusCard(review: Review) {
+    val removed = review.status == "removed" || review.status == "hidden"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (removed) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Text(
+                when (review.status) {
+                    "removed" -> "Your review was removed"
+                    "hidden" -> "Your review is hidden"
+                    else -> "Your review is under review"
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (removed) MaterialTheme.colorScheme.onErrorContainer
+                else MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                when (review.status) {
+                    "removed", "hidden" ->
+                        "Library staff took it down, so other students cannot see it."
+                    else ->
+                        "Library staff are checking it. Other students cannot see it until they decide."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (removed) MaterialTheme.colorScheme.onErrorContainer
+                else MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            review.moderationReason?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    "Reason: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (removed) MaterialTheme.colorScheme.onErrorContainer
+                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            review.comment?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    "\"$it\"",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
     }
 }
 

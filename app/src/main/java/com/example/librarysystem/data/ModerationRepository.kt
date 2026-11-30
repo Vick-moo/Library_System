@@ -1,8 +1,10 @@
 package com.example.librarysystem.data
 
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -176,29 +178,15 @@ object ModerationRepository {
 
     /** status = published (restore) / hidden / removed. Resolves pending reports. */
     suspend fun act(reviewId: String, status: String, reason: String?) {
-        val staffNo = try { AuthRepository.myStaffNo() } catch (_: Exception) { null }
-        supabase.from("review").update(
-            ModerationUpdate(
-                status = status,
-                moderatedBy = staffNo,
-                moderatedAt = Instant.now().toString(),
-                reason = reason?.trim()?.ifBlank { null }
+        // SECURITY DEFINER RPC: staff-only, resolves reports and writes audit_log.
+        supabase.postgrest.rpc(
+            "moderate_review",
+            mapOf(
+                "p_review_id" to reviewId,
+                "p_status" to status,
+                "p_reason" to reason?.trim()?.ifBlank { null }
             )
-        ) {
-            filter { eq("review_id", reviewId) }
-        }
-        if (status != "published") {
-            try {
-                supabase.from("review_report").update(ReportStatus("resolved")) {
-                    filter {
-                        eq("review_id", reviewId)
-                        eq("status", "pending")
-                    }
-                }
-            } catch (_: Exception) {
-                // Report resolution is best effort; the review state is what matters.
-            }
-        }
+        )
     }
 
     // ---- Banned terms ------------------------------------------------------

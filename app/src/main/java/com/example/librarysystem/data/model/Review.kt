@@ -11,6 +11,7 @@ data class Review(
     val rating: Int,
     val comment: String? = null,
     val status: String = "published",
+    @SerialName("moderation_reason") val moderationReason: String? = null,
     @SerialName("created_at") val createdAt: String? = null
 )
 
