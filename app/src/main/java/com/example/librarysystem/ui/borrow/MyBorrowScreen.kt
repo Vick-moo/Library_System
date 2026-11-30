@@ -52,6 +52,7 @@ import com.example.librarysystem.data.model.DueDateText
 import com.example.librarysystem.data.model.LoanHistory
 import com.example.librarysystem.data.model.MyLoan
 import com.example.librarysystem.ui.components.LibraryTopAppBar
+import java.time.LocalDate
 
 /**
  * M5 student "Book" tab: "My loans" groups borrowed books and active reservations,
@@ -99,6 +100,11 @@ fun MyBorrowScreen(
                 val activeReservations = s.reservations.filter {
                     it.reservation.status in ACTIVE_RESERVATION_STATUSES
                 }
+                val cancelledReservations = s.reservations.filter {
+                    it.reservation.status.equals("cancelled", ignoreCase = true) ||
+                        it.reservation.status.equals("canceled", ignoreCase = true)
+                }
+                val historyItems = buildHistoryDisplayItems(s.history, cancelledReservations)
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     SecondaryTabRow(selectedTabIndex = selectedSubpage) {
                         Tab(
@@ -192,19 +198,30 @@ fun MyBorrowScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(vertical = 16.dp)
                             ) {
-                                if (s.history.isEmpty()) {
+                                if (historyItems.isEmpty()) {
                                     item {
                                         Card(Modifier.fillMaxWidth()) {
                                             Text(
-                                                "No past loans yet.",
+                                                "No history yet.",
                                                 Modifier.padding(14.dp),
                                                 style = MaterialTheme.typography.bodyMedium
                                             )
                                         }
                                     }
-                                }
-                                items(s.history, key = { "hist-${it.borrowId}" }) { entry ->
-                                    HistoryRow(entry)
+                                } else {
+                                    historyItems.groupBy { it.date }.forEach { (date, entries) ->
+                                        item(key = "history-date-${date ?: "unknown"}") {
+                                            Text(
+                                                historyDateHeading(date),
+                                                Modifier.padding(top = 8.dp, bottom = 4.dp),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        items(entries, key = { it.id }) { entry ->
+                                            HistoryFeedRow(entry)
+                                        }
+                                    }
                                 }
                                 vm.notice?.let { note ->
                                     item { Text(note, color = MaterialTheme.colorScheme.primary) }
@@ -291,7 +308,7 @@ private fun LoanBookTile(loan: MyLoan, onClick: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
             Text(
                 loan.bookTitle,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -319,8 +336,6 @@ private fun LoanBookTile(loan: MyLoan, onClick: () -> Unit) {
 
 @Composable
 private fun ReservationBookTile(item: ReservationItem, onClick: () -> Unit) {
-    val res = item.reservation
-    val ready = res.status == "ready"
     Column(
         Modifier
             .fillMaxWidth()
@@ -328,74 +343,102 @@ private fun ReservationBookTile(item: ReservationItem, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     ) {
         GridBookCover(item.coverUrl, item.bookTitle)
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-            Text(
-                item.bookTitle,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+        Text(
+            item.bookTitle,
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private data class HistoryDisplayItem(
+    val id: String,
+    val date: LocalDate?,
+    val title: String,
+    val coverUrl: String?,
+    val description: String,
+    val fineDescription: String? = null
+)
+
+private fun buildHistoryDisplayItems(
+    loans: List<LoanHistory>,
+    cancelledReservations: List<ReservationItem>
+): List<HistoryDisplayItem> = buildList {
+    loans.forEach { loan ->
+        val returnDate = loan.returnDate
+        val fineDescription = if (loan.hasFine) {
+            "Fine RM %.2f".format(loan.fines) +
+                if (loan.fineReason.isNotBlank()) " · ${loan.fineReason}" else ""
+        } else null
+        add(
+            HistoryDisplayItem(
+                id = "loan-${loan.borrowId}",
+                date = returnDate ?: loan.borrowDate,
+                title = loan.bookTitle,
+                coverUrl = loan.coverUrl,
+                description = "${DueDateText.format(loan.borrowDate)} → " +
+                    (returnDate?.let { DueDateText.format(it) } ?: "—"),
+                fineDescription = fineDescription
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (ready) "Ready for pickup"
-                else "Reserved" + (item.queuePosition?.let { " · #$it in queue" } ?: ""),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+        )
+    }
+    cancelledReservations.forEach { item ->
+        val reservedDate = item.reservation.reservedAt
+            ?.take(10)
+            ?.let { raw -> runCatching { LocalDate.parse(raw) }.getOrNull() }
+        add(
+            HistoryDisplayItem(
+                id = "cancelled-${item.reservation.id}",
+                date = reservedDate,
+                title = item.bookTitle,
+                coverUrl = item.coverUrl,
+                description = reservedDate?.let { "Reserved ${DueDateText.format(it)}" }
+                    ?: "Reservation date unavailable"
             )
-            DueDateText.formatIso(res.reservedAt)?.let { reservedOn ->
-                Text(
-                    "Reserved $reservedOn",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            val start = DueDateText.formatIso(res.pickupStartDate)
-            val end = DueDateText.formatIso(res.pickupEndDate)
-            if (start != null && end != null) {
-                Text(
-                    "Pick up $start – $end",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        )
+    }
+}.sortedByDescending { it.date ?: LocalDate.MIN }
+
+private fun historyDateHeading(date: LocalDate?): String {
+    if (date == null) return "Date unavailable"
+    val today = LocalDate.now()
+    return when {
+        date == today -> "Today"
+        date == today.minusDays(1) -> "Yesterday"
+        else -> DueDateText.format(date)
     }
 }
 
 @Composable
-private fun HistoryRow(entry: LoanHistory) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverThumb(entry.coverUrl, entry.bookTitle, width = 44, height = 66)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+private fun HistoryFeedRow(entry: HistoryDisplayItem) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CoverThumb(entry.coverUrl, entry.title, width = 64, height = 96)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                entry.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            entry.fineDescription?.let { fine ->
                 Text(
-                    entry.bookTitle,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "${DueDateText.format(entry.borrowDate)} → " +
-                        (entry.returnDate?.let { DueDateText.format(it) } ?: "—"),
+                    fine,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Fine RM %.2f".format(entry.fines) +
-                        if (entry.fineReason.isNotBlank()) " · ${entry.fineReason}" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (entry.hasFine) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         }

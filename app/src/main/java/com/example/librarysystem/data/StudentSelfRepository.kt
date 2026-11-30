@@ -90,10 +90,10 @@ object StudentSelfRepository {
     }
 
     /**
-     * Closed loans (`status = returned`) for the current student, newest first,
+     * All returned loans for the current student, newest first,
      * each carrying the fines that were booked against it.
      */
-    suspend fun myHistory(limit: Long = 30): List<LoanHistory> {
+    suspend fun myHistory(): List<LoanHistory> {
         val studentNo = AuthRepository.myStudentNo() ?: return emptyList()
 
         val rows = supabase.from("borrow_record")
@@ -103,7 +103,6 @@ object StudentSelfRepository {
                     eq("status", "returned")
                 }
                 order("return_date", Order.DESCENDING)
-                limit(limit)
             }
             .decodeList<MyHistoryRow>()
         if (rows.isEmpty()) return emptyList()

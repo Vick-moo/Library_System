@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ fun BookingCalendarScreen(
     onBack: () -> Unit = {},
     vm: CalendarViewModel = viewModel()
 ) {
+    LaunchedEffect(Unit) { vm.load() }
     Scaffold(
         topBar = { LibraryTopAppBar(title = "Calendar", onBack = onBack) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -85,35 +87,69 @@ fun BookingCalendarScreen(
             }
             val dayEvents = vm.selectedEvents()
             if (dayEvents.isEmpty()) {
-                item {
-                    Text(
-                        "Nothing on this day.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                items(dayEvents, key = { it.title + it.subtitle }) { e ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(12.dp).clip(CircleShape)
-                                    .background(colorOf(e.color))
+                val upcomingByDate = vm.upcomingEvents().groupBy { it.date }
+                if (upcomingByDate.isEmpty()) {
+                    item {
+                        Text(
+                            "No activities in the next 7 days.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            "Upcoming next 7 days",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    upcomingByDate.forEach { (date, events) ->
+                        item(key = "upcoming-date-$date") {
+                            Text(
+                                date.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.padding(4.dp))
-                            Column {
-                                Text(e.title, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    e.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        }
+                        items(
+                            events,
+                            key = { "${it.date}-${it.kind}-${it.title}-${it.subtitle}" }
+                        ) { event ->
+                            CalendarEventCard(event)
                         }
                     }
                 }
+            } else {
+                items(
+                    dayEvents,
+                    key = { "${it.date}-${it.kind}-${it.title}-${it.subtitle}" }
+                ) { event ->
+                    CalendarEventCard(event)
+                }
             }
             item { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun CalendarEventCard(event: CalendarEvent) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(12.dp).clip(CircleShape)
+                    .background(colorOf(event.color))
+            )
+            Spacer(Modifier.padding(4.dp))
+            Column {
+                Text(event.title, fontWeight = FontWeight.SemiBold)
+                Text(
+                    event.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -202,7 +238,7 @@ private fun MonthGrid(vm: CalendarViewModel) {
 private fun Legend() {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         LegendRow(Color(0xFF2E7D32), "Active — on loan / reserved / booked")
-        LegendRow(Color(0xFF9E9E9E), "Done — returned / fulfilled / completed")
+        LegendRow(Color(0xFF9E9E9E), "Done — returned / fulfilled / cancelled / completed")
         LegendRow(Color(0xFFC62828), "Overdue — pass due date / no-show / expired")
     }
 }

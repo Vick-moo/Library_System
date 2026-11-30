@@ -13,24 +13,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -52,43 +60,50 @@ fun SeatsScreen(
     onOpenCalendar: () -> Unit = {},
     vm: SeatsViewModel = viewModel()
 ) {
-    var tab by remember { mutableStateOf(0) } // 0 spaces, 1 my bookings
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 spaces, 1 my bookings
     Scaffold(
         topBar = {
             LibraryTopAppBar(
                 title = "Seats",
                 actions = {
-                    TextButton(onClick = onOpenCalendar) { Text("Calendar") }
+                    IconButton(onClick = onOpenCalendar) {
+                        Icon(
+                            imageVector = Icons.Filled.CalendarMonth,
+                            contentDescription = "Open calendar",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Spaces") })
-                Spacer(Modifier.padding(4.dp))
-                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("My bookings") })
-            }
-            when (val s = vm.state) {
-                is SeatsUiState.Loading -> Box(
-                    Modifier.fillMaxSize(), contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+        when (val s = vm.state) {
+            is SeatsUiState.Loading -> Box(
+                Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
 
-                is SeatsUiState.Error -> Box(
-                    Modifier.fillMaxSize(), contentAlignment = Alignment.Center
-                ) { Text(s.message) }
+            is SeatsUiState.Error -> Box(
+                Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
+            ) { Text(s.message) }
 
-                is SeatsUiState.Ready -> {
-                    if (s.demoMode) {
-                        Text(
-                            "Demo mode — space tables not in Supabase yet, bookings stay on this device.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+            is SeatsUiState.Ready -> {
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    SecondaryTabRow(selectedTabIndex = tab) {
+                        Tab(
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
+                            text = { Text("Spaces") }
+                        )
+                        Tab(
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                            text = { Text("My bookings") }
                         )
                     }
-                    if (tab == 0) SpacesTab(vm, s.spaces) else BookingsTab(vm, s.myBookings)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (tab == 0) SpacesTab(vm, s.spaces) else BookingsTab(vm, s.myBookings)
+                    }
                     vm.notice?.let {
                         Text(
                             it,
