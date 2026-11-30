@@ -55,6 +55,15 @@ private data class ModerationUpdate(
 @Serializable
 private data class ReportStatus(val status: String)
 
+@Serializable
+data class BannedTerm(
+    @SerialName("term_id") val id: String,
+    val term: String
+)
+
+@Serializable
+private data class NewTerm(val term: String)
+
 /** One row in the staff moderation queue. */
 data class ModerationItem(
     val reviewId: String,
@@ -189,6 +198,24 @@ object ModerationRepository {
             } catch (_: Exception) {
                 // Report resolution is best effort; the review state is what matters.
             }
+        }
+    }
+
+    // ---- Banned terms ------------------------------------------------------
+
+    suspend fun terms(): List<BannedTerm> =
+        supabase.from("banned_terms")
+            .select { order("term", Order.ASCENDING) }
+            .decodeList<BannedTerm>()
+
+    /** Matching is a case-insensitive substring test, so keep terms specific. */
+    suspend fun addTerm(term: String) {
+        supabase.from("banned_terms").insert(NewTerm(term.trim().lowercase()))
+    }
+
+    suspend fun deleteTerm(termId: String) {
+        supabase.from("banned_terms").delete {
+            filter { eq("term_id", termId) }
         }
     }
 }

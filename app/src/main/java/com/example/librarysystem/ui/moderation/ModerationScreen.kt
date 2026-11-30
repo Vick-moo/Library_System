@@ -49,6 +49,7 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 @Composable
 fun ModerationScreen(
     onBack: () -> Unit,
+    onOpenTerms: () -> Unit = {},
     vm: ModerationViewModel = viewModel()
 ) {
     var removeTarget by remember { mutableStateOf<ModerationItem?>(null) }
@@ -60,7 +61,15 @@ fun ModerationScreen(
     LaunchedEffect(Unit) { vm.load() }
 
     Scaffold(
-        topBar = { LibraryTopAppBar(title = "Moderation", onBack = onBack) },
+        topBar = {
+            LibraryTopAppBar(
+                title = "Moderation",
+                onBack = onBack,
+                actions = {
+                    TextButton(onClick = onOpenTerms) { Text("Words") }
+                }
+            )
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         when (val s = vm.state) {
