@@ -41,6 +41,7 @@ import com.example.librarysystem.ui.manage.LabelCartScreen
 import com.example.librarysystem.ui.manage.ManageScreen
 import com.example.librarysystem.ui.members.MemberDetailScreen
 import com.example.librarysystem.ui.members.MembersScreen
+import com.example.librarysystem.ui.moderation.ModerationScreen
 import com.example.librarysystem.ui.borrow.BorrowDeskScreen
 import com.example.librarysystem.ui.damage.DamageEditScreen
 import com.example.librarysystem.ui.damage.DamageFormScreen
@@ -129,7 +130,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         "manage-copy-edit", "manage-book", "category",
         "damage-form", "damage-search", "damage-edit", "calendar",
         "label-cart", "reading-lists", "reading-detail", "settings",
-        "members", "member-detail"
+        "members", "member-detail", "moderation"
     )
     // Landscape phones have very little vertical room: icons only, no labels.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -252,6 +253,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                 "member-detail" -> selectedMemberId?.let { id ->
                     MemberDetailScreen(accountId = id, onBack = ::back)
                 }
+                "moderation" -> ModerationScreen(onBack = ::back)
                 "book" -> selectedBookId?.let { id ->
                     BookDetailScreen(
                         bookId = id,
@@ -310,7 +312,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         go("manage-book")
                     },
                     onOpenCart = { go("label-cart") },
-                    onOpenMembers = { go("members") }
+                    onOpenMembers = { go("members") },
+                    onOpenModeration = { go("moderation") }
                 )
                 "label-cart" -> LabelCartScreen(onBack = ::back)
                 "manage-book" -> selectedBookId?.let { id ->

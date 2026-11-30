@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +89,7 @@ fun ManageScreen(
     onOpenBook: (String) -> Unit,
     onOpenCart: () -> Unit,
     onOpenMembers: () -> Unit = {},
+    onOpenModeration: () -> Unit = {},
     vm: ManageViewModel = viewModel()
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -99,6 +101,12 @@ fun ManageScreen(
                 LibraryTopAppBar(
                     title = "Manage catalogue",
                     actions = {
+                        IconButton(onClick = onOpenModeration) {
+                            Icon(
+                                Icons.Filled.Flag,
+                                contentDescription = "Moderation"
+                            )
+                        }
                         IconButton(onClick = onOpenMembers) {
                             Icon(
                                 Icons.Filled.People,
