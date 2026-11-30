@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -51,10 +52,19 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 fun MembersScreen(
     onBack: () -> Unit,
     onOpenMember: (String) -> Unit,
+    onOpenRoster: () -> Unit = {},
     vm: MembersViewModel = viewModel()
 ) {
     Scaffold(
-        topBar = { LibraryTopAppBar(title = "Members", onBack = onBack) },
+        topBar = {
+            LibraryTopAppBar(
+                title = "Members",
+                onBack = onBack,
+                actions = {
+                    TextButton(onClick = onOpenRoster) { Text("Roster") }
+                }
+            )
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {

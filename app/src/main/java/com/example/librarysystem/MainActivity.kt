@@ -41,6 +41,7 @@ import com.example.librarysystem.ui.manage.LabelCartScreen
 import com.example.librarysystem.ui.manage.ManageScreen
 import com.example.librarysystem.ui.members.MemberDetailScreen
 import com.example.librarysystem.ui.members.MembersScreen
+import com.example.librarysystem.ui.members.RosterScreen
 import com.example.librarysystem.ui.moderation.ModerationScreen
 import com.example.librarysystem.ui.moderation.TermsScreen
 import com.example.librarysystem.ui.borrow.BorrowDeskScreen
@@ -131,7 +132,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         "manage-copy-edit", "manage-book", "category",
         "damage-form", "damage-search", "damage-edit", "calendar",
         "label-cart", "reading-lists", "reading-detail", "settings",
-        "members", "member-detail", "moderation", "moderation-terms"
+        "members", "member-detail", "moderation", "moderation-terms", "roster"
     )
     // Landscape phones have very little vertical room: icons only, no labels.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -249,8 +250,10 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     onOpenMember = { id ->
                         selectedMemberId = id
                         go("member-detail")
-                    }
+                    },
+                    onOpenRoster = { go("roster") }
                 )
+                "roster" -> RosterScreen(onBack = ::back)
                 "member-detail" -> selectedMemberId?.let { id ->
                     MemberDetailScreen(accountId = id, onBack = ::back)
                 }
