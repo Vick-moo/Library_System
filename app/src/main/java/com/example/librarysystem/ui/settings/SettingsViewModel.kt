@@ -14,12 +14,16 @@ sealed interface SettingsUiState {
     data class Ready(
         val email: String,
         val fullName: String,
+        val studentNo: String?,
         val phone: String
     ) : SettingsUiState
     data class Error(val message: String) : SettingsUiState
 }
 
-/** Loads and saves the caller's own name and phone number. */
+/**
+ * Contact details only. The name and student number come from the school
+ * roster, so they are displayed but not editable here.
+ */
 class SettingsViewModel : ViewModel() {
 
     var state: SettingsUiState by mutableStateOf(SettingsUiState.Loading)
@@ -45,6 +49,7 @@ class SettingsViewModel : ViewModel() {
                     SettingsUiState.Ready(
                         email = p.email,
                         fullName = p.fullName,
+                        studentNo = try { AuthRepository.myStudentNo() } catch (_: Exception) { null },
                         phone = p.phone.orEmpty()
                     )
                 }
@@ -54,17 +59,12 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    fun save(fullName: String, phone: String, onSaved: () -> Unit) {
-        val name = fullName.trim()
-        if (name.length < 2) {
-            notice = "Enter your full name (at least 2 characters)."
-            return
-        }
+    fun save(phone: String, onSaved: () -> Unit) {
         saving = true
         notice = null
         viewModelScope.launch {
             try {
-                AuthRepository.saveMyProfile(name, phone)
+                AuthRepository.saveMyContact(phone)
                 onSaved()
             } catch (e: Exception) {
                 notice = friendly(e)
@@ -77,10 +77,9 @@ class SettingsViewModel : ViewModel() {
     private fun friendly(e: Exception): String {
         val m = (e.message ?: "").lowercase()
         return when {
-            "full_name_invalid" in m -> "Enter your full name (at least 2 characters)."
             "not_authenticated" in m -> "Your session expired. Please login again."
             ErrorText.isNetwork(e) -> ErrorText.OFFLINE
-            else -> "Could not save your profile. Try again."
+            else -> "Could not save your details. Try again."
         }
     }
 }

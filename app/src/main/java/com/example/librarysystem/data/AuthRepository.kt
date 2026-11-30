@@ -180,17 +180,13 @@ object AuthRepository {
     }
 
     /**
-     * Update the caller's own name and phone.
-     * RPC `save_my_profile` is SECURITY DEFINER and touches only these two
-     * columns on the caller's row, so `account` stays closed to student writes.
+     * Update only the caller's phone number. The name is owned by the school
+     * roster, so it is deliberately not writable from the app.
      */
-    suspend fun saveMyProfile(fullName: String, phone: String?) {
+    suspend fun saveMyContact(phone: String?) {
         supabase.postgrest.rpc(
-            "save_my_profile",
-            mapOf(
-                "p_full_name" to fullName.trim(),
-                "p_phone" to phone?.trim()
-            )
+            "save_my_contact",
+            mapOf("p_phone" to phone?.trim())
         )
     }
 

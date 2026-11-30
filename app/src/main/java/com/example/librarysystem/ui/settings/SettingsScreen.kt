@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,16 +36,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 
 /**
- * Settings → edit your own profile.
+ * Settings — contact details only.
  *
- * Only name and phone can be changed. The email is tied to the school account
- * and the auth identity, so it is displayed read-only.
+ * The name and student number are shown from the school record. A student can
+ * correct their phone here; anything else has to go through the library counter,
+ * which keeps the roster and the account from drifting apart.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,12 +74,12 @@ fun SettingsScreen(
                 contentAlignment = Alignment.Center
             ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
 
-            is SettingsUiState.Ready -> EditProfileForm(
+            is SettingsUiState.Ready -> EditContactForm(
                 state = s,
                 saving = vm.saving,
-                onSave = { name, phone ->
-                    vm.save(name, phone) {
-                        Toast.makeText(context, "Profile saved.", Toast.LENGTH_SHORT).show()
+                onSave = { phone ->
+                    vm.save(phone) {
+                        Toast.makeText(context, "Details saved.", Toast.LENGTH_SHORT).show()
                         onBack()
                     }
                 },
@@ -89,22 +90,17 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun EditProfileForm(
+private fun EditContactForm(
     state: SettingsUiState.Ready,
     saving: Boolean,
-    onSave: (String, String) -> Unit,
+    onSave: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var fullName by remember(state.email) { mutableStateOf(state.fullName) }
     var phone by remember(state.email) { mutableStateOf(state.phone) }
-
-    val changed = fullName.trim() != state.fullName.trim() || phone.trim() != state.phone.trim()
-    val valid = fullName.trim().length >= 2
+    val changed = phone.trim() != state.phone.trim()
 
     Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Card(Modifier.fillMaxWidth()) {
@@ -120,7 +116,7 @@ private fun EditProfileForm(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        initials(fullName, state.email),
+                        initials(state.fullName, state.email),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -128,7 +124,7 @@ private fun EditProfileForm(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    fullName.takeIf { it.isNotBlank() } ?: "Your name",
+                    state.fullName.takeIf { it.isNotBlank() } ?: "Your name",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -141,22 +137,50 @@ private fun EditProfileForm(
         }
 
         Text(
-            "PROFILE",
+            "SCHOOL RECORD",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp)
         )
 
         OutlinedTextField(
-            value = fullName,
-            onValueChange = { if (it.length <= 80) fullName = it },
+            value = state.fullName,
+            onValueChange = {},
+            enabled = false,
             label = { Text("Full name") },
-            singleLine = true,
-            isError = fullName.isNotBlank() && !valid,
-            supportingText = if (fullName.isNotBlank() && !valid) {
-                { Text("At least 2 characters") }
-            } else null,
             modifier = Modifier.fillMaxWidth()
+        )
+
+        state.studentNo?.let {
+            OutlinedTextField(
+                value = it,
+                onValueChange = {},
+                enabled = false,
+                label = { Text("Student number") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        OutlinedTextField(
+            value = state.email,
+            onValueChange = {},
+            enabled = false,
+            label = { Text("School email") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Text(
+            "These come from the school's student record. If any of them is wrong, " +
+                "ask the library counter to correct it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(
+            "CONTACT",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
         )
 
         OutlinedTextField(
@@ -165,38 +189,17 @@ private fun EditProfileForm(
             label = { Text("Phone number") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            supportingText = { Text("Used only for library notices.") },
             modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = state.email,
-            onValueChange = {},
-            enabled = false,
-            label = { Text("Email (school account)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Text(
-            "Your email is linked to your school account and cannot be changed here. " +
-                "Ask the library counter if it needs correcting.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Button(
-            onClick = { onSave(fullName, phone) },
-            enabled = changed && valid && !saving,
+            onClick = { onSave(phone) },
+            enabled = changed && !saving,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (saving) "Saving…" else "Save changes")
         }
-
-        Text(
-            "Your name is shown on reviews you publish. Your phone number is only used " +
-                "for library notices.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
