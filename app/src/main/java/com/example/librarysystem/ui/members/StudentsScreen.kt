@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -27,13 +31,23 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 @Composable
 fun StudentsScreen(
     onOpenMember: (String) -> Unit,
+    onOpenModeration: () -> Unit = {},
     membersVm: MembersViewModel = viewModel(key = "students-members"),
     rosterVm: RosterViewModel = viewModel(key = "students-roster")
 ) {
     var tab by remember { mutableIntStateOf(0) }
 
     Scaffold(
-        topBar = { LibraryTopAppBar(title = "Students") },
+        topBar = {
+            LibraryTopAppBar(
+                title = "Students",
+                actions = {
+                    IconButton(onClick = onOpenModeration) {
+                        Icon(Icons.Filled.Flag, contentDescription = "Review moderation")
+                    }
+                }
+            )
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -46,7 +60,7 @@ fun StudentsScreen(
                 Tab(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    text = { Text("Roster") }
+                    text = { Text("Whitelist") }
                 )
             }
 

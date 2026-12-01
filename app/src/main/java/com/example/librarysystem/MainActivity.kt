@@ -248,7 +248,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     onOpenMember = { id ->
                         selectedMemberId = id
                         go("member-detail")
-                    }
+                    },
+                    onOpenModeration = { go("moderation") }
                 )
                 "member-detail" -> selectedMemberId?.let { id ->
                     MemberDetailScreen(accountId = id, onBack = ::back)
@@ -315,8 +316,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         selectedBookId = id
                         go("manage-book")
                     },
-                    onOpenCart = { go("label-cart") },
-                    onOpenModeration = { go("moderation") }
+                    onOpenCart = { go("label-cart") }
                 )
                 "label-cart" -> LabelCartScreen(onBack = ::back)
                 "manage-book" -> selectedBookId?.let { id ->
