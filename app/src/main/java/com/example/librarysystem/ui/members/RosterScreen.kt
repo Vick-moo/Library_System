@@ -55,12 +55,8 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
  * account already exists for that email. Removing a row only withdraws the
  * invitation — it does not delete an existing account.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RosterScreen(
-    onBack: () -> Unit,
-    vm: RosterViewModel = viewModel()
-) {
+fun RosterContent(vm: RosterViewModel = viewModel()) {
     var showAdd by remember { mutableStateOf(false) }
     var pendingRemoval by remember { mutableStateOf<RosterEntry?>(null) }
     val context = LocalContext.current
@@ -70,57 +66,57 @@ fun RosterScreen(
     }
     LaunchedEffect(Unit) { vm.load() }
 
-    Scaffold(
-        topBar = { LibraryTopAppBar(title = "Roster", onBack = onBack) },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Add student")
-            }
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
-        when (val s = vm.state) {
-            is RosterUiState.Loading -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
+    when (val s = vm.state) {
+        is RosterUiState.Loading -> Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) { CircularProgressIndicator() }
 
-            is RosterUiState.Error -> Box(
-                Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
+        is RosterUiState.Error -> Box(
+            Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
 
-            is RosterUiState.Ready -> {
-                val registered = s.entries.count { it.registered }
-                Column(Modifier.fillMaxSize().padding(padding)) {
+        is RosterUiState.Ready -> {
+            val registered = s.entries.count { it.registered }
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         "${s.entries.size} on the roster · $registered registered · " +
                             "${s.entries.size - registered} not yet registered",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        modifier = Modifier.weight(1f)
                     )
+                    IconButton(onClick = { showAdd = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = "Add student to roster")
+                    }
+                }
 
-                    if (s.entries.isEmpty()) {
-                        Box(
-                            Modifier.fillMaxSize().padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "The roster is empty. Nobody can register until you add them.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (s.entries.isEmpty()) {
+                    Box(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "The roster is empty. Nobody can register until you add them.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                        items(s.entries, key = { it.studentNo }) { entry ->
+                            RosterRow(
+                                entry = entry,
+                                onDelete = { pendingRemoval = entry }
                             )
-                        }
-                    } else {
-                        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                            items(s.entries, key = { it.studentNo }) { entry ->
-                                RosterRow(
-                                    entry = entry,
-                                    onDelete = { pendingRemoval = entry }
-                                )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }

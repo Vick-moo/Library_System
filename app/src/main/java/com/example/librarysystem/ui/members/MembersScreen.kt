@@ -56,65 +56,47 @@ import com.example.librarysystem.data.MemberLoan
 import com.example.librarysystem.data.MemberSummary
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MembersScreen(
-    onBack: () -> Unit,
+fun MembersContent(
     onOpenMember: (String) -> Unit,
-    onOpenRoster: () -> Unit = {},
     vm: MembersViewModel = viewModel()
 ) {
-    Scaffold(
-        topBar = {
-            LibraryTopAppBar(
-                title = "Members",
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = onOpenRoster) {
-                        Icon(Icons.Filled.Groups, contentDescription = "Roster")
-                    }
-                }
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = vm.query,
-                onValueChange = vm::onQueryChange,
-                label = { Text("Search name, email or student number") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
-            )
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = vm.query,
+            onValueChange = vm::onQueryChange,
+            label = { Text("Search name, email or student number") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        )
 
-            when (val s = vm.state) {
-                is MembersUiState.Loading -> Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+        when (val s = vm.state) {
+            is MembersUiState.Loading -> Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
 
-                is MembersUiState.Error -> Box(
+            is MembersUiState.Error -> Box(
+                Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
+
+            is MembersUiState.Ready -> if (s.members.isEmpty()) {
+                Box(
                     Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center
-                ) { Text(s.message, style = MaterialTheme.typography.bodyMedium) }
-
-                is MembersUiState.Ready -> if (s.members.isEmpty()) {
-                    Box(
-                        Modifier.fillMaxSize().padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "No member matches that search.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        items(s.members, key = { it.accountId }) { member ->
-                            MemberRow(member = member, onClick = { onOpenMember(member.accountId) })
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
+                ) {
+                    Text(
+                        "No member matches that search.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(s.members, key = { it.accountId }) { member ->
+                        MemberRow(member = member, onClick = { onOpenMember(member.accountId) })
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }

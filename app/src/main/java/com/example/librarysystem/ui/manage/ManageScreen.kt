@@ -55,7 +55,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -88,7 +87,6 @@ fun ManageScreen(
     onAddBook: () -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenCart: () -> Unit,
-    onOpenMembers: () -> Unit = {},
     onOpenModeration: () -> Unit = {},
     vm: ManageViewModel = viewModel()
 ) {
@@ -105,12 +103,6 @@ fun ManageScreen(
                             Icon(
                                 Icons.Filled.Flag,
                                 contentDescription = "Moderation"
-                            )
-                        }
-                        IconButton(onClick = onOpenMembers) {
-                            Icon(
-                                Icons.Filled.People,
-                                contentDescription = "Members"
                             )
                         }
                         IconButton(onClick = onOpenCart) {
