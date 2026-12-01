@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -611,12 +614,21 @@ private fun ReviewRow(
                 modifier = Modifier.weight(1f)
             )
             if (review.isMine) {
-                TextButton(onClick = onDelete, enabled = !busy) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                IconButton(onClick = onDelete, enabled = !busy) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Delete my review",
+                        tint = MaterialTheme.colorScheme.error
+                    )
                 }
             } else {
-                TextButton(onClick = onReport, enabled = !busy && !reported) {
-                    Text(if (reported) "Reported" else "Report")
+                IconButton(onClick = onReport, enabled = !busy && !reported) {
+                    Icon(
+                        if (reported) Icons.Filled.CheckCircle else Icons.Filled.ReportProblem,
+                        contentDescription = if (reported) "Reported" else "Report this review",
+                        tint = if (reported) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,12 +76,12 @@ fun TermsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            vm.add(draft) { draft = "" }
-                        },
+                    IconButton(
+                        onClick = { vm.add(draft) { draft = "" } },
                         enabled = !vm.busy && draft.isNotBlank()
-                    ) { Text("Add") }
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "Add word")
+                    }
                 }
                 Text(
                     "Matching ignores case and looks anywhere in the comment, so a short " +

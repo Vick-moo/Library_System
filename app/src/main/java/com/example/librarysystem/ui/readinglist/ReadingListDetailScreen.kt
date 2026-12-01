@@ -19,11 +19,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -270,11 +275,18 @@ private fun EntryActionsDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onNote, enabled = !busy) {
-                        Text(if (item.note.isNullOrBlank()) "Add note" else "Edit note")
+                    IconButton(onClick = onNote, enabled = !busy) {
+                        Icon(
+                            Icons.Filled.NoteAdd,
+                            contentDescription = if (item.note.isNullOrBlank()) "Add note" else "Edit note"
+                        )
                     }
-                    TextButton(onClick = onRemove, enabled = !busy) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                    IconButton(onClick = onRemove, enabled = !busy) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "Remove from list",
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }

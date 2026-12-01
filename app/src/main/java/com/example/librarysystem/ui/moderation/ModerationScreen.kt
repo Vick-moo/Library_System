@@ -17,11 +17,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -82,8 +90,12 @@ fun ModerationScreen(
                 },
                 actions = {
                     if (!selecting) {
-                        TextButton(onClick = onOpenTerms) { Text("Words") }
-                        TextButton(onClick = { selecting = true }) { Text("Select") }
+                        IconButton(onClick = onOpenTerms) {
+                            Icon(Icons.Filled.Block, contentDescription = "Flagged words")
+                        }
+                        IconButton(onClick = { selecting = true }) {
+                            Icon(Icons.Filled.Checklist, contentDescription = "Select reviews")
+                        }
                     }
                 }
             )
@@ -290,10 +302,25 @@ private fun ModerationCard(
 
                 if (!selecting) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = onRestore, enabled = !busy) { Text("Restore") }
-                        TextButton(onClick = onHide, enabled = !busy) { Text("Hide") }
-                        TextButton(onClick = onRemove, enabled = !busy) {
-                            Text("Remove", color = MaterialTheme.colorScheme.error)
+                        IconButton(onClick = onRestore, enabled = !busy) {
+                            Icon(
+                                Icons.Filled.Restore,
+                                contentDescription = "Restore review",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(onClick = onHide, enabled = !busy) {
+                            Icon(
+                                Icons.Filled.VisibilityOff,
+                                contentDescription = "Hide review"
+                            )
+                        }
+                        IconButton(onClick = onRemove, enabled = !busy) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Remove review",
+                                tint = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
