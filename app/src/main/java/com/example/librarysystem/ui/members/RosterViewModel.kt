@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.librarysystem.data.ErrorText
 import com.example.librarysystem.data.RosterEntry
 import com.example.librarysystem.data.RosterRepository
+import com.example.librarysystem.data.StaffEntry
 import kotlinx.coroutines.launch
 
 sealed interface RosterUiState {
@@ -28,8 +29,17 @@ class RosterViewModel : ViewModel() {
     var notice: String? by mutableStateOf(null)
         private set
 
+    /** Staff accounts, shown under the student roster. */
+    var staff: List<StaffEntry> by mutableStateOf(emptyList())
+        private set
+
     fun load() {
         viewModelScope.launch {
+            staff = try {
+                RosterRepository.staff()
+            } catch (_: Exception) {
+                emptyList()
+            }
             state = try {
                 RosterUiState.Ready(RosterRepository.roster())
             } catch (e: Exception) {

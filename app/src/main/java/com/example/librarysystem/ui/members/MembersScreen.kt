@@ -142,6 +142,7 @@ fun MemberDetailScreen(
 ) {
     val context = LocalContext.current
     var showAnonymise by remember { mutableStateOf(false) }
+    var showPromote by remember { mutableStateOf(false) }
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -191,6 +192,16 @@ fun MemberDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Anonymise records", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+
+                    if (vm.isAdmin && s.detail.staffRole == null && s.detail.summary.studentNo != null) {
+                        OutlinedButton(
+                            onClick = { showPromote = true },
+                            enabled = !vm.busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Make librarian")
                         }
                     }
                 }
@@ -250,6 +261,33 @@ fun MemberDetailScreen(
             }
         )
     }
+
+    if (showPromote) {
+        AlertDialog(
+            onDismissRequest = { if (!vm.busy) showPromote = false },
+            title = { Text("Make librarian?") },
+            text = {
+                Text(
+                    "This adds a staff row with the librarian role. The student role is kept, " +
+                        "so the account can switch between the student app and the staff panel."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPromote = false
+                        vm.promote()
+                    },
+                    enabled = !vm.busy
+                ) { Text("Promote") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPromote = false }, enabled = !vm.busy) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -285,6 +323,14 @@ private fun IdentityCard(detail: MemberDetail) {
                 }
                 Spacer(Modifier.height(8.dp))
                 StatusPill(detail.summary.status)
+                detail.staffRole?.let {
+                    Text(
+                        "Staff · ${it.replaceFirstChar { c -> c.uppercase() }}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
         }
     }

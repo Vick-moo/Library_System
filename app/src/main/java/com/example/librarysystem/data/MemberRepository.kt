@@ -50,6 +50,9 @@ private data class BookRef(
 @Serializable
 private data class FineAmount(val amount: Double)
 
+@Serializable
+private data class MemberStaffRoleRow(@SerialName("staff_role") val role: String)
+
 /** One row in the staff member list. */
 data class MemberSummary(
     val accountId: String,
@@ -71,7 +74,9 @@ data class MemberDetail(
     val summary: MemberSummary,
     val phone: String?,
     val loans: List<MemberLoan>,
-    val unpaidFines: Double
+    val unpaidFines: Double,
+    /** null when this account is a student only. */
+    val staffRole: String?
 )
 
 /**
@@ -171,6 +176,17 @@ object MemberRepository {
             }
         }
 
+        val staffRole = try {
+            supabase.from("staff")
+                .select(columns = Columns.list("staff_role")) {
+                    filter { eq("account_id", accountId) }
+                }
+                .decodeSingleOrNull<MemberStaffRoleRow>()
+                ?.role
+        } catch (_: Exception) {
+            null
+        }
+
         return MemberDetail(
             summary = MemberSummary(
                 accountId = account.accountId,
@@ -181,7 +197,8 @@ object MemberRepository {
             ),
             phone = account.phone,
             loans = loans,
-            unpaidFines = unpaid
+            unpaidFines = unpaid,
+            staffRole = staffRole
         )
     }
 
@@ -251,4 +268,14 @@ object MemberRepository {
             mapOf("p_account_id" to accountId)
         )
     }
+
+    /**
+     * Head librarian only: gives a student account a staff row with the
+     * librarian role. Returns the new staff number (e.g. STF005).
+     */
+    suspend fun promoteToLibrarian(accountId: String): String =
+        supabase.postgrest.rpc(
+            "promote_to_librarian",
+            mapOf("p_account_id" to accountId)
+        ).decodeAs<String>()
 }

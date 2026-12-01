@@ -73,11 +73,20 @@ class MemberDetailViewModel(private val accountId: String) : ViewModel() {
     var isSelf: Boolean by mutableStateOf(false)
         private set
 
+    /** Only a head librarian (admin) may promote a student. */
+    var isAdmin: Boolean by mutableStateOf(false)
+        private set
+
     init {
         load()
         viewModelScope.launch {
             isSelf = try {
                 AuthRepository.myAccountId() == accountId
+            } catch (_: Exception) {
+                false
+            }
+            isAdmin = try {
+                AuthRepository.myStaffRole() == "admin"
             } catch (_: Exception) {
                 false
             }
@@ -146,9 +155,33 @@ class MemberDetailViewModel(private val accountId: String) : ViewModel() {
         }
     }
 
+    /**
+     * Head librarian only: turns a student account into a librarian.
+     * The account keeps its student role, so it becomes dual-role.
+     */
+    fun promote(onDone: () -> Unit = {}) {
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                val staffNo = MemberRepository.promoteToLibrarian(accountId)
+                notice = "Promoted to librarian ($staffNo)."
+                onDone()
+                load()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun friendly(e: Exception): String {
         val m = (e.message ?: "").lowercase()
         return when {
+            "head_librarian_only" in m -> "Only the head librarian can promote a student."
+            "already_staff" in m -> "This account is already staff."
+            "not_a_student" in m -> "Only student accounts can be promoted."
             "must_be_expired" in m -> "Only an expired membership can be anonymised."
             "open_loans" in m -> "This member still has books on loan."
             "is_staff" in m -> "Staff accounts cannot be anonymised."

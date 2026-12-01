@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.data.RosterEntry
+import com.example.librarysystem.data.StaffEntry
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 
 /**
@@ -98,19 +99,19 @@ fun RosterContent(vm: RosterViewModel = viewModel()) {
                     }
                 }
 
-                if (s.entries.isEmpty()) {
-                    Box(
-                        Modifier.fillMaxSize().padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "The roster is empty. Nobody can register until you add them.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                    item { SectionHeader("Students (${s.entries.size})") }
+
+                    if (s.entries.isEmpty()) {
+                        item {
+                            Text(
+                                "The roster is empty. Nobody can register until you add them.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            )
+                        }
+                    } else {
                         items(s.entries, key = { it.studentNo }) { entry ->
                             RosterRow(
                                 entry = entry,
@@ -118,6 +119,12 @@ fun RosterContent(vm: RosterViewModel = viewModel()) {
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
+                    }
+
+                    item { SectionHeader("Staff (${vm.staff.size})") }
+                    items(vm.staff, key = { "staff-${it.staffNo}" }) { member ->
+                        StaffRowItem(member)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -161,6 +168,38 @@ fun RosterContent(vm: RosterViewModel = viewModel()) {
                 TextButton(onClick = { pendingRemoval = null }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun StaffRowItem(member: StaffEntry) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                member.fullName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "${member.staffNo} · ${member.email}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Pill(member.role.replaceFirstChar { it.uppercase() }, member.role == "admin")
     }
 }
 

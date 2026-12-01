@@ -35,6 +35,28 @@ data class RosterEntry(
     val addedBy: String?
 )
 
+/** A staff account, shown alongside the roster. */
+data class StaffEntry(
+    val staffNo: String,
+    val fullName: String,
+    val email: String,
+    val role: String
+)
+
+@Serializable
+private data class StaffRow(
+    @SerialName("staff_no") val staffNo: String,
+    @SerialName("staff_role") val role: String,
+    @SerialName("account_id") val accountId: String
+)
+
+@Serializable
+private data class StaffAccount(
+    @SerialName("account_id") val accountId: String,
+    @SerialName("full_name") val fullName: String,
+    val email: String
+)
+
 /**
  * The school roster (`access_whitelist`) — who is allowed to register.
  *
@@ -86,6 +108,34 @@ object RosterRepository {
     suspend fun remove(studentNo: String) {
         supabase.from("access_whitelist").delete {
             filter { eq("student_no", studentNo) }
+        }
+    }
+
+    /** Staff accounts, listed next to the roster so both groups are visible. */
+    suspend fun staff(): List<StaffEntry> {
+        val rows = supabase.from("staff")
+            .select { order("staff_no", Order.ASCENDING) }
+            .decodeList<StaffRow>()
+        if (rows.isEmpty()) return emptyList()
+
+        val accounts = try {
+            supabase.from("account")
+                .select(columns = Columns.list("account_id", "full_name", "email")) {
+                    filter { isIn("account_id", rows.map { it.accountId }.distinct()) }
+                }
+                .decodeList<StaffAccount>()
+                .associateBy { it.accountId }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+
+        return rows.map {
+            StaffEntry(
+                staffNo = it.staffNo,
+                fullName = accounts[it.accountId]?.fullName ?: "—",
+                email = accounts[it.accountId]?.email ?: "",
+                role = it.role
+            )
         }
     }
 }
