@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -183,6 +185,9 @@ fun BookDetailScreen(
                                 review = r,
                                 busy = vm.actionLoading,
                                 reported = r.id in vm.reportedIds,
+                                likeCount = vm.likeCounts[r.id] ?: 0,
+                                liked = r.id in vm.likedIds,
+                                onToggleLike = { vm.toggleLike(r.id) },
                                 onDelete = vm::deleteReview,
                                 onReport = { vm.reportReview(r.id) }
                             )
@@ -600,6 +605,9 @@ private fun ReviewRow(
     review: BookReviewRow,
     busy: Boolean,
     reported: Boolean,
+    likeCount: Int,
+    liked: Boolean,
+    onToggleLike: () -> Unit,
     onDelete: () -> Unit,
     onReport: () -> Unit
 ) {
@@ -613,6 +621,22 @@ private fun ReviewRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = onToggleLike, enabled = !busy && !review.isMine) {
+                Icon(
+                    if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (liked) "Remove like" else "Like this review",
+                    tint = if (liked) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (likeCount > 0) {
+                Text(
+                    likeCount.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp, end = 6.dp)
+                )
+            }
             if (review.isMine) {
                 IconButton(onClick = onDelete, enabled = !busy) {
                     Icon(

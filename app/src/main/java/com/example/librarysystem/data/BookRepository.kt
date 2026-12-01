@@ -122,6 +122,19 @@ private data class NewReport(
 @Serializable
 private data class ReservationStatus(val status: String)
 
+/** A like on a review, one row per student. */
+@Serializable
+data class ReviewLike(
+    @SerialName("review_id") val reviewId: String,
+    @SerialName("student_no") val studentNo: String
+)
+
+@Serializable
+private data class NewReviewLike(
+    @SerialName("review_id") val reviewId: String,
+    @SerialName("student_no") val studentNo: String
+)
+
 @Serializable
 private data class ReviewUpdate(
     val rating: Int,
@@ -240,6 +253,30 @@ object BookRepository {
                 comment = comment?.trim()?.ifBlank { null }
             )
         )
+    }
+
+    // ---- review likes ----
+
+    suspend fun likesFor(reviewIds: List<String>): List<ReviewLike> {
+        if (reviewIds.isEmpty()) return emptyList()
+        return supabase.from("review_like")
+            .select(columns = Columns.list("review_id", "student_no")) {
+                filter { isIn("review_id", reviewIds) }
+            }
+            .decodeList<ReviewLike>()
+    }
+
+    suspend fun likeReview(studentNo: String, reviewId: String) {
+        supabase.from("review_like").insert(NewReviewLike(reviewId, studentNo))
+    }
+
+    suspend fun unlikeReview(studentNo: String, reviewId: String) {
+        supabase.from("review_like").delete {
+            filter {
+                eq("review_id", reviewId)
+                eq("student_no", studentNo)
+            }
+        }
     }
 
     suspend fun updateReview(reviewId: String, rating: Int, comment: String?) {

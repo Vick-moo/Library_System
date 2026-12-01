@@ -69,6 +69,13 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
     var foldersWithBook by mutableStateOf(setOf<String>())
         private set
 
+    /** Like counts per review, and which of them this student liked. */
+    var likeCounts by mutableStateOf(mapOf<String, Int>())
+        private set
+
+    var likedIds by mutableStateOf(setOf<String>())
+        private set
+
     var listBusy by mutableStateOf(false)
         private set
 
@@ -106,6 +113,16 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
                 studentNo = try { AuthRepository.myStudentNo() } catch (_: Exception) { null }
                 accountStatus = try { AuthRepository.myAccountStatus() } catch (_: Exception) { null }
                 val me = studentNo
+
+                val likes = try {
+                    BookRepository.likesFor(reviews.map { it.id })
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                likeCounts = likes.groupingBy { it.reviewId }.eachCount()
+                likedIds = me?.let { mine ->
+                    likes.filter { it.studentNo == mine }.map { it.reviewId }.toSet()
+                } ?: emptySet()
                 val reservation = try {
                     me?.let { BookRepository.myActiveReservation(bookId, it) }
                 } catch (_: Exception) {
@@ -289,6 +306,43 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
                 notice = "Reported. Staff will review this comment."
             } catch (e: Exception) {
                 notice = friendly(e, "Could not report this comment. Try again.")
+            } finally {
+                actionLoading = false
+            }
+        }
+    }
+
+    /**
+     * Optimistic like toggle: the heart and count change immediately, and are
+     * rolled back if the write fails. Your own review cannot be liked.
+     */
+    fun toggleLike(reviewId: String) {
+        val me = studentNo ?: run {
+            notice = "Please login first."
+            return
+        }
+        if (blockedByMembership()) return
+
+        val wasLiked = reviewId in likedIds
+        likedIds = if (wasLiked) likedIds - reviewId else likedIds + reviewId
+        likeCounts = likeCounts.toMutableMap().also {
+            it[reviewId] = ((it[reviewId] ?: 0) + if (wasLiked) -1 else 1).coerceAtLeast(0)
+        }
+
+        actionLoading = true
+        viewModelScope.launch {
+            try {
+                if (wasLiked) {
+                    BookRepository.unlikeReview(me, reviewId)
+                } else {
+                    BookRepository.likeReview(me, reviewId)
+                }
+            } catch (e: Exception) {
+                likedIds = if (wasLiked) likedIds + reviewId else likedIds - reviewId
+                likeCounts = likeCounts.toMutableMap().also {
+                    it[reviewId] = ((it[reviewId] ?: 0) + if (wasLiked) 1 else -1).coerceAtLeast(0)
+                }
+                notice = friendly(e, "Could not update your like. Try again.")
             } finally {
                 actionLoading = false
             }
