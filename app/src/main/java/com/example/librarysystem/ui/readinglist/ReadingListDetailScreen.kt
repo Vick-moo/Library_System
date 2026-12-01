@@ -3,6 +3,7 @@ package com.example.librarysystem.ui.readinglist
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -57,7 +62,9 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 
 /**
  * One folder, presented like the Home shelves: cover first, then title and author.
- * Tapping a cover opens the entry's actions (status, note, remove, open book).
+ *
+ * A status filter keeps long lists short, and rename/delete live in the overflow
+ * menu so the grid stays the only thing competing for attention.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,18 +79,49 @@ fun ReadingListDetailScreen(
 ) {
     var actionTarget by remember { mutableStateOf<ReadingListItem?>(null) }
     var noteTarget by remember { mutableStateOf<ReadingListItem?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf<String?>(null) }
+    var title by remember(folderName) { mutableStateOf(folderName) }
     val context = LocalContext.current
 
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 
-    // Re-read on entry: books added from the book detail screen would otherwise
-    // never appear, because this ViewModel is reused across visits.
     LaunchedEffect(listId) { vm.load() }
 
     Scaffold(
-        topBar = { LibraryTopAppBar(title = folderName, onBack = onBack) },
+        topBar = {
+            LibraryTopAppBar(
+                title = title,
+                onBack = onBack,
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "List options")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Rename list") },
+                                onClick = {
+                                    menuOpen = false
+                                    showRename = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete list") },
+                                onClick = {
+                                    menuOpen = false
+                                    showDelete = true
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         when (val s = vm.state) {
@@ -109,15 +147,53 @@ fun ReadingListDetailScreen(
                         )
                     }
                 } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        modifier = Modifier.fillMaxSize().padding(padding),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(s.items, key = { it.bookId }) { item ->
-                            ReadingListCard(item = item, onClick = { actionTarget = item })
+                    val counts = ReadingStatus.all.associateWith { st ->
+                        s.items.count { it.status == st }
+                    }
+                    val visible = filter?.let { st -> s.items.filter { it.status == st } } ?: s.items
+
+                    Column(Modifier.fillMaxSize().padding(padding)) {
+                        Text(
+                            "${s.items.size} ${if (s.items.size == 1) "book" else "books"} · " +
+                                "${counts[ReadingStatus.FINISHED] ?: 0} finished",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = filter == null,
+                                onClick = { filter = null },
+                                label = { Text("All ${s.items.size}") }
+                            )
+                            ReadingStatus.all.forEach { status ->
+                                FilterChip(
+                                    selected = filter == status,
+                                    onClick = { filter = status },
+                                    label = {
+                                        Text("${shortStatus(status)} ${counts[status] ?: 0}")
+                                    }
+                                )
+                            }
+                        }
+
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(visible, key = { it.bookId }) { item ->
+                                ReadingListCard(item = item, onClick = { actionTarget = item })
+                            }
                         }
                     }
                 }
@@ -152,9 +228,48 @@ fun ReadingListDetailScreen(
             }
         )
     }
+
+    if (showRename) {
+        RenameDialog(
+            initial = title,
+            busy = vm.busy,
+            onDismiss = { showRename = false },
+            onConfirm = { name ->
+                vm.rename(name) {
+                    title = name.trim()
+                    showRename = false
+                }
+            }
+        )
+    }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!vm.busy) showDelete = false },
+            title = { Text("Delete this list?") },
+            text = {
+                Text(
+                    "The list and its ${if (vm.state is ReadingListDetailUiState.Ready) {
+                        (vm.state as ReadingListDetailUiState.Ready).items.size
+                    } else 0} entries are removed. The books stay in the catalogue."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDelete = false
+                        vm.delete { onBack() }
+                    },
+                    enabled = !vm.busy
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDelete = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
-/** Cover card in the same shape as the Home shelves. */
 @Composable
 private fun ReadingListCard(item: ReadingListItem, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
@@ -207,21 +322,26 @@ private fun ReadingListCard(item: ReadingListItem, onClick: () -> Unit) {
             }
 
             Spacer(Modifier.height(6.dp))
-            StatusPill(item.status)
+            StatusTag(item.status)
         }
     }
 }
 
 @Composable
-private fun StatusPill(status: String) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
+private fun StatusTag(status: String) {
+    val (container, content) = when (status) {
+        ReadingStatus.READING -> MaterialTheme.colorScheme.primaryContainer to
+            MaterialTheme.colorScheme.onPrimaryContainer
+        ReadingStatus.FINISHED -> MaterialTheme.colorScheme.tertiaryContainer to
+            MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant to
+            MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(shape = RoundedCornerShape(50), color = container) {
         Text(
             ReadingStatus.label(status),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = content,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
@@ -305,6 +425,38 @@ private fun shortStatus(status: String): String = when (status) {
     ReadingStatus.READING -> "Reading"
     ReadingStatus.FINISHED -> "Done"
     else -> status
+}
+
+@Composable
+private fun RenameDialog(
+    initial: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Rename list") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { if (it.length <= 60) text = it },
+                singleLine = true,
+                label = { Text("List name") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text) }, enabled = !busy && text.isNotBlank()) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

@@ -84,6 +84,39 @@ class ReadingListDetailViewModel(private val listId: String) : ViewModel() {
         }
     }
 
+    fun rename(name: String, onDone: () -> Unit = {}) {
+        val clean = name.trim()
+        if (clean.isEmpty()) {
+            notice = "Give the list a name."
+            return
+        }
+        busy = true
+        viewModelScope.launch {
+            try {
+                ReadingListRepository.renameFolder(listId, clean)
+                onDone()
+            } catch (e: Exception) {
+                notice = friendly(e, "Could not rename the list. Try again.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun delete(onDone: () -> Unit = {}) {
+        busy = true
+        viewModelScope.launch {
+            try {
+                ReadingListRepository.deleteFolder(listId)
+                onDone()
+            } catch (e: Exception) {
+                notice = friendly(e, "Could not delete the list. Try again.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun friendly(e: Exception, fallback: String): String {
         val m = (e.message ?: "").lowercase()
         return when {
