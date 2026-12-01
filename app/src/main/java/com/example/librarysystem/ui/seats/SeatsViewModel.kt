@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.librarysystem.data.AuthRepository
 import com.example.librarysystem.data.SpaceRepository
 import com.example.librarysystem.data.model.SeatBooking
+import com.example.librarysystem.data.model.SeatOption
 import com.example.librarysystem.data.model.Space
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -39,9 +40,13 @@ class SeatsViewModel : ViewModel() {
     var selectedDate by mutableStateOf(LocalDate.now().toString())
     var occupied by mutableStateOf(mapOf<String, Int>())
         private set
+    var seatOptions by mutableStateOf<List<SeatOption>>(emptyList())
+        private set
+    var loadingSeatOptions by mutableStateOf(false)
+        private set
 
-    /** 09:00–20:00 start times, one hour each. */
-    val slots: List<String> = (9..20).map { "%02d:00".format(it) }
+    /** 10:00–21:00 start times, one hour each (seats open 10:00–22:00). */
+    val slots: List<String> = (10..21).map { "%02d:00".format(it) }
 
     /** 14 days from today. */
     val days: List<String> = (0..13).map { LocalDate.now().plusDays(it.toLong()).toString() }
@@ -79,6 +84,21 @@ class SeatsViewModel : ViewModel() {
         refreshOccupied()
     }
 
+    fun loadSeatOptions(roomId: String, date: String, startTime: String) {
+        loadingSeatOptions = true
+        seatOptions = emptyList()
+        notice = null
+        viewModelScope.launch {
+            try {
+                seatOptions = SpaceRepository.seatOptions(roomId, date, startTime)
+            } catch (e: Exception) {
+                notice = e.message ?: "Could not load seats."
+            } finally {
+                loadingSeatOptions = false
+            }
+        }
+    }
+
     private fun refreshOccupied() {
         val sid = selectedSpaceId ?: return
         viewModelScope.launch {
@@ -98,17 +118,32 @@ class SeatsViewModel : ViewModel() {
         }
     }
 
-    fun book(spaceId: String, date: String, slot: String) {
+    fun book(
+        spaceId: String,
+        date: String,
+        slot: String,
+        seatId: String,
+        onBooked: () -> Unit
+    ) {
         val me = studentNo ?: run { notice = "Please login first."; return }
         busy = true
         notice = null
         viewModelScope.launch {
             try {
-                SpaceRepository.book(me, spaceId, date, slot)
-                notice = "Booked $date $slot."
+                val booking = SpaceRepository.book(me, spaceId, date, slot, seatId)
+                notice = "Booked $date $slot · Seat ${booking.seatNo ?: seatId}."
+                onBooked()
                 load()
             } catch (e: Exception) {
                 notice = e.message ?: "Could not book this slot."
+                loadingSeatOptions = true
+                try {
+                    seatOptions = SpaceRepository.seatOptions(spaceId, date, slot)
+                } catch (_: Exception) {
+                    seatOptions = emptyList()
+                } finally {
+                    loadingSeatOptions = false
+                }
             } finally {
                 busy = false
             }

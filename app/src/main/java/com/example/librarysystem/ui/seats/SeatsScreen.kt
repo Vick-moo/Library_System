@@ -1,5 +1,6 @@
 package com.example.librarysystem.ui.seats
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -47,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+private data class SeatTimeSelection(
+    val space: Space,
+    val date: String,
+    val slot: String
+)
+
 /**
  * M6 student screen (SYSTEM-SPEC §5.7): spaces → date → 1-hour slot → book,
  * plus My bookings with self check-in via the rotating kiosk code.
@@ -74,55 +83,111 @@ fun SeatsScreen(
     vm: SeatsViewModel = viewModel()
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 spaces, 1 my bookings
+    var pendingSelection by remember { mutableStateOf<SeatTimeSelection?>(null) }
+    var selectedSeatId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingSelection) {
+        pendingSelection?.let { selection ->
+            vm.loadSeatOptions(selection.space.id, selection.date, selection.slot)
+        }
+    }
+    BackHandler(enabled = pendingSelection != null) {
+        pendingSelection = null
+        selectedSeatId = null
+    }
     Scaffold(
         topBar = {
-            LibraryTopAppBar(
-                title = "Seats",
-                actions = {
-                    IconButton(onClick = onOpenCalendar) {
-                        Icon(
-                            imageVector = Icons.Filled.CalendarMonth,
-                            contentDescription = "Open calendar",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+            if (pendingSelection == null) {
+                LibraryTopAppBar(
+                    title = "Seats",
+                    actions = {
+                        IconButton(onClick = onOpenCalendar) {
+                            Icon(
+                                imageVector = Icons.Filled.CalendarMonth,
+                                contentDescription = "Open calendar",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                LibraryTopAppBar(
+                    title = "Select Seat",
+                    onBack = {
+                        pendingSelection = null
+                        selectedSeatId = null
+                    }
+                )
+            }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        when (val s = vm.state) {
-            is SeatsUiState.Loading -> Box(
-                Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-
-            is SeatsUiState.Error -> Box(
-                Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
-            ) { Text(s.message) }
-
-            is SeatsUiState.Ready -> {
-                Column(Modifier.fillMaxSize().padding(padding)) {
-                    SecondaryTabRow(selectedTabIndex = tab) {
-                        Tab(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            text = { Text("Spaces") }
-                        )
-                        Tab(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            text = { Text("My bookings") }
-                        )
+        val selection = pendingSelection
+        if (selection != null) {
+            SeatSelectionScreen(
+                selection = selection,
+                seats = vm.seatOptions,
+                loading = vm.loadingSeatOptions,
+                busy = vm.busy,
+                notice = vm.notice,
+                selectedSeatId = selectedSeatId,
+                onSelectSeat = { selectedSeatId = it },
+                onConfirm = {
+                    selectedSeatId?.let { seatId ->
+                        vm.book(
+                            selection.space.id,
+                            selection.date,
+                            selection.slot,
+                            seatId
+                        ) {
+                            pendingSelection = null
+                            selectedSeatId = null
+                            tab = 1
+                        }
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        if (tab == 0) SpacesTab(vm, s.spaces) else BookingsTab(vm, s.myBookings)
-                    }
-                    vm.notice?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                },
+                modifier = Modifier.fillMaxSize().padding(padding)
+            )
+        } else {
+            when (val s = vm.state) {
+                is SeatsUiState.Loading -> Box(
+                    Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+
+                is SeatsUiState.Error -> Box(
+                    Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center
+                ) { Text(s.message) }
+
+                is SeatsUiState.Ready -> {
+                    Column(Modifier.fillMaxSize().padding(padding)) {
+                        SecondaryTabRow(selectedTabIndex = tab) {
+                            Tab(
+                                selected = tab == 0,
+                                onClick = { tab = 0 },
+                                text = { Text("Spaces") }
+                            )
+                            Tab(
+                                selected = tab == 1,
+                                onClick = { tab = 1 },
+                                text = { Text("My bookings") }
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            if (tab == 0) {
+                                SpacesTab(vm, s.spaces) { space, date, slot ->
+                                    pendingSelection = SeatTimeSelection(space, date, slot)
+                                    selectedSeatId = null
+                                }
+                            } else {
+                                BookingsTab(vm, s.myBookings)
+                            }
+                        }
+                        vm.notice?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -131,7 +196,11 @@ fun SeatsScreen(
 }
 
 @Composable
-private fun SpacesTab(vm: SeatsViewModel, spaces: List<Space>) {
+private fun SpacesTab(
+    vm: SeatsViewModel,
+    spaces: List<Space>,
+    onSelectTime: (Space, String, String) -> Unit
+) {
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -163,7 +232,7 @@ private fun SpacesTab(vm: SeatsViewModel, spaces: List<Space>) {
                 occupied = vm.occupied,
                 busy = vm.busy,
                 onToggle = { vm.toggleSpace(space.id) },
-                onBook = { slot -> vm.book(space.id, vm.selectedDate, slot) }
+                onSelectTime = { slot -> onSelectTime(space, vm.selectedDate, slot) }
             )
         }
     }
@@ -236,7 +305,7 @@ private fun SpaceCard(
     occupied: Map<String, Int>,
     busy: Boolean,
     onToggle: () -> Unit,
-    onBook: (String) -> Unit
+    onSelectTime: (String) -> Unit
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
@@ -304,7 +373,7 @@ private fun SpaceCard(
                         val full = (occupied[slot] ?: 0) >= space.capacity
                         OutlinedButton(
                             enabled = !full && !busy,
-                            onClick = { onBook(slot) },
+                            onClick = { onSelectTime(slot) },
                             modifier = Modifier.width(96.dp).height(66.dp),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
@@ -343,6 +412,250 @@ private fun formatSeatTime(time: String): String =
     }.getOrDefault(time)
 
 @Composable
+private fun SeatSelectionScreen(
+    selection: SeatTimeSelection,
+    seats: List<com.example.librarysystem.data.model.SeatOption>,
+    loading: Boolean,
+    busy: Boolean,
+    notice: String?,
+    selectedSeatId: String?,
+    onSelectSeat: (String) -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        selection.space.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${formatSeatDate(selection.date)} · ${formatSeatTime(selection.slot)} · 1 hour",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Choose a seat",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Tap an available seat. Disabled seats are already booked.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        when {
+            loading -> item {
+                Box(
+                    Modifier.fillMaxWidth().height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+            }
+            seats.isEmpty() -> item {
+                Text(
+                    "No seats are configured for this space.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> item {
+                SeatMap(seats, selection.space.type, selectedSeatId, onSelectSeat)
+            }
+        }
+        val selectedSeat = seats.firstOrNull { it.id == selectedSeatId }
+        if (selectedSeat != null) {
+            item {
+                Text(
+                    "Selected seat: ${selectedSeat.seatNo}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        notice?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
+        }
+        item {
+            Button(
+                onClick = onConfirm,
+                enabled = selectedSeat?.isAvailable == true && !busy && !loading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (busy) "Booking…" else "Confirm seat")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeatMap(
+    seats: List<com.example.librarysystem.data.model.SeatOption>,
+    spaceType: String,
+    selectedSeatId: String?,
+    onSelectSeat: (String) -> Unit
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "STAGE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (spaceType == "computer_room") {
+                seats.chunked(5).forEachIndexed { rowIndex, rowSeats ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            ('A'.code + rowIndex).toChar().toString(),
+                            Modifier.width(20.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        rowSeats.forEachIndexed { index, seat ->
+                            if (index > 0) Spacer(Modifier.width(4.dp))
+                            SeatSquare(
+                                seat,
+                                seat.id == selectedSeatId,
+                                onSelectSeat,
+                                compact = true
+                            )
+                        }
+                    }
+                }
+            } else {
+                seats.chunked(4).forEachIndexed { rowIndex, rowSeats ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            ('A'.code + rowIndex).toChar().toString(),
+                            Modifier.width(20.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        when (rowSeats.size) {
+                            1 -> {
+                                Spacer(Modifier.weight(1f))
+                                SeatSquare(rowSeats[0], rowSeats[0].id == selectedSeatId, onSelectSeat)
+                                Spacer(Modifier.weight(1f))
+                            }
+                            2 -> {
+                                Spacer(Modifier.weight(1f))
+                                SeatSquare(rowSeats[0], rowSeats[0].id == selectedSeatId, onSelectSeat)
+                                Spacer(Modifier.width(24.dp))
+                                SeatSquare(rowSeats[1], rowSeats[1].id == selectedSeatId, onSelectSeat)
+                                Spacer(Modifier.weight(1f))
+                            }
+                            else -> {
+                                rowSeats.take(2).forEach { seat ->
+                                    SeatSquare(seat, seat.id == selectedSeatId, onSelectSeat)
+                                    if (seat == rowSeats.first()) Spacer(Modifier.width(8.dp))
+                                }
+                                Spacer(Modifier.width(24.dp))
+                                rowSeats.drop(2).forEachIndexed { index, seat ->
+                                    if (index > 0) Spacer(Modifier.width(8.dp))
+                                    SeatSquare(seat, seat.id == selectedSeatId, onSelectSeat)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                SeatLegendItem("Available", MaterialTheme.colorScheme.outline, outlined = true)
+                SeatLegendItem("Selected", MaterialTheme.colorScheme.primary)
+                SeatLegendItem("Occupied", MaterialTheme.colorScheme.surfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeatSquare(
+    seat: com.example.librarysystem.data.model.SeatOption,
+    selected: Boolean,
+    onSelectSeat: (String) -> Unit,
+    compact: Boolean = false
+) {
+    val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+    val seatWidth = if (compact) 44.dp else 52.dp
+    val seatHeight = if (compact) 42.dp else 46.dp
+    if (selected) {
+        Button(
+            onClick = { onSelectSeat(seat.id) },
+            enabled = seat.isAvailable,
+            modifier = Modifier.width(seatWidth).height(seatHeight),
+            shape = shape,
+            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+        ) {
+            Text(seat.seatNo, style = MaterialTheme.typography.labelSmall)
+        }
+    } else {
+        OutlinedButton(
+            onClick = { onSelectSeat(seat.id) },
+            enabled = seat.isAvailable,
+            modifier = Modifier.width(seatWidth).height(seatHeight),
+            shape = shape,
+            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+        ) {
+            Text(seat.seatNo, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun SeatLegendItem(label: String, color: Color, outlined: Boolean = false) {
+    val shape = RoundedCornerShape(4.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .width(14.dp)
+                .height(14.dp)
+                .clip(shape)
+                .then(
+                    if (outlined) Modifier.border(1.dp, color, shape)
+                    else Modifier.background(color)
+                )
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
 private fun BookingsTab(vm: SeatsViewModel, bookings: List<SeatBooking>) {
     var checkInTarget by remember { mutableStateOf<SeatBooking?>(null) }
     val active = bookings.filter { it.status in listOf("booked", "checked_in") }
@@ -365,7 +678,10 @@ private fun BookingsTab(vm: SeatsViewModel, bookings: List<SeatBooking>) {
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(b.spaceName ?: b.spaceId, fontWeight = FontWeight.SemiBold)
-                    Text("${b.date} ${b.startTime}–${b.endTime} · ${b.status.replace('_', ' ')}")
+                    Text(
+                        "${b.date} ${b.startTime}–${b.endTime} · ${b.status.replace('_', ' ')}" +
+                            (b.seatNo?.let { " · Seat $it" } ?: "")
+                    )
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (b.status == "booked") {
@@ -435,7 +751,10 @@ private fun CheckInDialog(
         title = { Text("Scan kiosk to check in") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${booking.spaceName ?: booking.spaceId} · ${booking.date} ${booking.startTime}")
+                Text(
+                    "${booking.spaceName ?: booking.spaceId} · ${booking.date} ${booking.startTime}" +
+                        (booking.seatNo?.let { " · Seat $it" } ?: "")
+                )
                 Text(
                     "Kiosk code (rotates every 3 min):",
                     style = MaterialTheme.typography.labelMedium

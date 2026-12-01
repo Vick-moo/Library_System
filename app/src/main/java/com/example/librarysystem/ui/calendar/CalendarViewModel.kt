@@ -149,7 +149,9 @@ class CalendarViewModel : ViewModel() {
                                 CalendarEvent(
                                     date = d,
                                     title = b.spaceName ?: nameOf[b.spaceId] ?: "Seat",
-                                    subtitle = "${b.startTime}–${b.endTime} · ${b.status.replace('_', ' ')}",
+                                    subtitle = "${b.startTime}–${b.endTime}" +
+                                        (b.seatNo?.let { " · Seat $it" } ?: "") +
+                                        " · ${b.status.replace('_', ' ')}",
                                     color = color,
                                     kind = "seat"
                                 )
