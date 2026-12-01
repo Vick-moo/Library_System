@@ -1,9 +1,12 @@
 package com.example.librarysystem.ui.seats
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,16 +14,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,15 +46,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.data.DynamicCode
+import com.example.librarysystem.data.model.DueDateText
 import com.example.librarysystem.data.model.SeatBooking
 import com.example.librarysystem.data.model.Space
 import com.example.librarysystem.ui.components.LibraryTopAppBar
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * M6 student screen (SYSTEM-SPEC §5.7): spaces → date → 1-hour slot → book,
@@ -119,38 +132,97 @@ fun SeatsScreen(
 
 @Composable
 private fun SpacesTab(vm: SeatsViewModel, spaces: List<Space>) {
-    val types = listOf("all", "seat", "study_room", "discussion_room", "games_room")
     LazyColumn(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                types.forEach { t ->
-                    FilterChip(
-                        selected = vm.typeFilter == t,
-                        onClick = { vm.setType(t) },
-                        label = { Text(if (t == "all") "All" else t.replace('_', ' ')) }
-                    )
-                }
-            }
+            DatePickerStrip(
+                days = vm.days,
+                selectedDate = vm.selectedDate,
+                onSelect = { date -> vm.pickSpaceDate(vm.selectedSpaceId, date) }
+            )
         }
-        val shown = if (vm.typeFilter == "all") spaces else spaces.filter { it.type == vm.typeFilter }
-        if (shown.isEmpty()) {
-            item { Text("No spaces in this category.") }
+        item {
+            Text(
+                "Select a Space",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
-        items(shown, key = { it.id }) { space ->
+        if (spaces.isEmpty()) {
+            item { Text("No spaces available.") }
+        }
+        items(spaces, key = { it.id }) { space ->
             SpaceCard(
                 space = space,
                 expanded = vm.selectedSpaceId == space.id,
                 selectedDate = vm.selectedDate,
-                days = vm.days,
                 slots = vm.slots,
                 occupied = vm.occupied,
                 busy = vm.busy,
-                onPick = { date -> vm.pickSpaceDate(space.id, date) },
+                onToggle = { vm.toggleSpace(space.id) },
                 onBook = { slot -> vm.book(space.id, vm.selectedDate, slot) }
             )
+        }
+    }
+}
+
+@Composable
+private fun DatePickerStrip(
+    days: List<String>,
+    selectedDate: String,
+    onSelect: (String) -> Unit
+) {
+    Column {
+        Text(
+            "Select Date",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(days, key = { it }) { date ->
+                val parsed = runCatching { LocalDate.parse(date) }.getOrNull()
+                val selected = date == selectedDate
+                val tileColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant
+                val textColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier
+                        .width(62.dp)
+                        .height(86.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(tileColor)
+                        .clickable { onSelect(date) }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        parsed?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                            ?.uppercase() ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = textColor
+                    )
+                    Text(
+                        parsed?.dayOfMonth?.toString() ?: date.takeLast(2),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor
+                    )
+                    Text(
+                        parsed?.month?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = textColor
+                    )
+                }
+            }
         }
     }
 }
@@ -160,57 +232,98 @@ private fun SpaceCard(
     space: Space,
     expanded: Boolean,
     selectedDate: String,
-    days: List<String>,
     slots: List<String>,
     occupied: Map<String, Int>,
     busy: Boolean,
-    onPick: (String) -> Unit,
+    onToggle: () -> Unit,
     onBook: (String) -> Unit
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().clickable(onClick = onToggle),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Column(
+                    Modifier
+                        .width(88.dp)
+                        .height(116.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EventSeat,
+                        contentDescription = null,
+                        modifier = Modifier.height(42.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        space.typeLabel,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(space.name, fontWeight = FontWeight.Bold)
+                    Text(
+                        space.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         "${space.typeLabel} · seats ${space.capacity}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (expanded) "Hide times" else "Select times",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
-                AssistChip(onClick = { onPick(selectedDate) }, label = { Text(if (expanded) "Hide" else "Book") })
             }
             if (expanded) {
-                Spacer(Modifier.height(10.dp))
-                Text("Date (this week + next week)", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    days.forEach { d ->
-                        FilterChip(
-                            selected = d == selectedDate,
-                            onClick = { onPick(d) },
-                            label = { Text(d.substring(5), fontSize = 12.sp) }
-                        )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "Available times · ${formatSeatDate(selectedDate)}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    slots.forEach { slot ->
+                        val full = (occupied[slot] ?: 0) >= space.capacity
+                        OutlinedButton(
+                            enabled = !full && !busy,
+                            onClick = { onBook(slot) },
+                            modifier = Modifier.width(96.dp).height(66.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    formatSeatTime(slot),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    if (full) "Full" else "1 hour",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Time (1 hour each)", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    slots.forEach { slot ->
-                        val full = (occupied[slot] ?: 0) >= space.capacity
-                        FilterChip(
-                            selected = false,
-                            enabled = !full && !busy,
-                            onClick = { onBook(slot) },
-                            label = { Text(if (full) "$slot full" else slot, fontSize = 12.sp) }
-                        )
-                    }
-                }
                 Text(
                     "Student books directly — no approval. 15 min late = auto release.",
                     style = MaterialTheme.typography.bodySmall,
@@ -220,6 +333,14 @@ private fun SpaceCard(
         }
     }
 }
+
+private fun formatSeatDate(date: String): String =
+    runCatching { DueDateText.format(LocalDate.parse(date)) }.getOrDefault(date)
+
+private fun formatSeatTime(time: String): String =
+    runCatching {
+        LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+    }.getOrDefault(time)
 
 @Composable
 private fun BookingsTab(vm: SeatsViewModel, bookings: List<SeatBooking>) {

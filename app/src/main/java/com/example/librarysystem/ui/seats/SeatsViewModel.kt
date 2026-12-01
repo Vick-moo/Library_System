@@ -35,8 +35,6 @@ class SeatsViewModel : ViewModel() {
     var busy: Boolean by mutableStateOf(false)
         private set
 
-    var typeFilter by mutableStateOf("all")
-        private set
     var selectedSpaceId by mutableStateOf<String?>(null)
     var selectedDate by mutableStateOf(LocalDate.now().toString())
     var occupied by mutableStateOf(mapOf<String, Int>())
@@ -52,8 +50,6 @@ class SeatsViewModel : ViewModel() {
         private set
 
     init { load() }
-
-    fun setType(t: String) { typeFilter = t }
 
     fun load() {
         viewModelScope.launch {
@@ -75,6 +71,11 @@ class SeatsViewModel : ViewModel() {
     fun pickSpaceDate(spaceId: String?, date: String) {
         if (spaceId != null) selectedSpaceId = spaceId
         selectedDate = date
+        refreshOccupied()
+    }
+
+    fun toggleSpace(spaceId: String) {
+        selectedSpaceId = if (selectedSpaceId == spaceId) null else spaceId
         refreshOccupied()
     }
 
