@@ -11,6 +11,7 @@ import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
 
@@ -39,13 +40,24 @@ private data class SeatLabelRow(
 )
 
 @Serializable
-private data class BookingStatus(val status: String)
+private data class KioskRoomParams(@SerialName("p_room_id") val roomId: String)
 
 @Serializable
-private data class CheckInUpdate(
-    val status: String,
-    @SerialName("checked_in_at") val checkedInAt: String
+private data class StudentCheckInParams(
+    @SerialName("p_booking_id") val bookingId: String,
+    @SerialName("p_code") val code: String
 )
+
+@Serializable
+private data class KioskCodeRow(
+    val code: String,
+    @SerialName("seconds_left") val secondsLeft: Int
+)
+
+data class SeatKioskCode(val code: String, val secondsLeft: Int)
+
+@Serializable
+private data class BookingStatus(val status: String)
 
 /**
  * M6 — spaces + seat bookings.
@@ -137,6 +149,21 @@ object SpaceRepository {
     suspend fun occupiedCount(roomId: String, date: String, startTime: String): Int =
         seatOptions(roomId, date, startTime).count { !it.isAvailable }
 
+    suspend fun staffKioskCode(roomId: String): SeatKioskCode {
+        if (usingDemo) {
+            return SeatKioskCode(
+                code = DynamicCode.current(roomId),
+                secondsLeft = DynamicCode.secondsLeft().toInt()
+            )
+        }
+        val row = supabase.postgrest.rpc(
+            "staff_room_kiosk_code",
+            KioskRoomParams(roomId)
+        ).decodeList<KioskCodeRow>().firstOrNull()
+            ?: throw IllegalStateException("Kiosk code is unavailable.")
+        return SeatKioskCode(row.code, row.secondsLeft)
+    }
+
     /**
      * Student books one 1-hour slot. Enforces SYSTEM-SPEC M6:
      * date within today..today+13, single slot per student per slot.
@@ -155,6 +182,9 @@ object SpaceRepository {
             "Only this week and next week can be booked"
         }
         val start = LocalTime.parse(startTime)
+        require(day.atTime(start).isAfter(LocalDateTime.now().plusMinutes(30))) {
+            "Bookings close 30 minutes before this time slot."
+        }
         val end = start.plusHours(1).toString().padStart(5, '0').let {
             // LocalTime.toString drops trailing ":00"; normalise to HH:mm
             if (it.length == 5) it else it.substring(0, 5)
@@ -162,11 +192,13 @@ object SpaceRepository {
 
         val space = spaceById(spaceId) ?: throw IllegalArgumentException("Space not found")
 
-        // The database currently permits one active booking per student.
+        // A student can hold only one seat during the same time slot.
         val mine = myBookings(studentNo)
         require(mine.none {
-            it.status in listOf("booked", "checked_in")
-        }) { "You already have an active seat booking." }
+            it.date == date &&
+                it.startTime == startTime &&
+                it.status in listOf("booked", "checked_in")
+        }) { "Only one seat can be booked for the same date and time." }
 
         val selectedSeat = seatOptions(spaceId, date, startTime)
             .firstOrNull { it.id == seatId && it.isAvailable }
@@ -214,21 +246,23 @@ object SpaceRepository {
     }
 
     /**
-     * Self check-in with the rotating kiosk code.
-     * Accepts the current or previous 3-minute window to tolerate clock skew.
+     * Self check-in with the current hourly kiosk code.
      */
     suspend fun checkIn(bookingId: String, code: String, spaceId: String) {
-        require(DynamicCode.verify(spaceId, code)) { "Invalid or expired code. Rescan the kiosk screen." }
-        val checkedInAt = java.time.LocalDateTime.now().toString()
         if (usingDemo) {
+            require(DynamicCode.verify(spaceId, code)) {
+                "Invalid or expired kiosk code."
+            }
+            val checkedInAt = java.time.LocalDateTime.now().toString()
             memoryBookings.replaceAll {
                 if (it.id == bookingId) it.copy(status = "checked_in", checkedInAt = checkedInAt) else it
             }
             return
         }
-        supabase.from("room_booking").update(
-            CheckInUpdate("checked_in", checkedInAt)
-        ) { filter { eq("booking_id", bookingId) } }
+        supabase.postgrest.rpc(
+            "student_check_in",
+            StudentCheckInParams(bookingId, code.trim())
+        ).decodeAs<Boolean>()
     }
 
     // ---- helpers ----
@@ -290,13 +324,11 @@ object SpaceRepository {
 }
 
 /**
- * Dynamic QR logic (SYSTEM-SPEC M6): code = space + time bucket + signature,
- * rotates every 3 minutes so screenshots expire.
- * Prototype: 6-digit code = hash(spaceId, bucket) — same algorithm for the
- * kiosk display and the student check-in, no server needed for the demo.
+ * Demo-only rotating code for offline mode. Production kiosk codes are generated
+ * and verified by Supabase so the student app never contains the signing secret.
  */
 object DynamicCode {
-    private const val WINDOW_SECONDS = 180L
+    private const val WINDOW_SECONDS = 3600L
 
     fun current(spaceId: String, nowEpochSec: Long = System.currentTimeMillis() / 1000): String {
         val bucket = nowEpochSec / WINDOW_SECONDS
@@ -311,8 +343,7 @@ object DynamicCode {
     fun verify(spaceId: String, code: String): Boolean {
         val now = System.currentTimeMillis() / 1000
         val bucket = now / WINDOW_SECONDS
-        return code.trim() == codeFor(spaceId, bucket) ||
-            code.trim() == codeFor(spaceId, bucket - 1)
+        return code.trim() == codeFor(spaceId, bucket)
     }
 
     private fun codeFor(spaceId: String, bucket: Long): String {

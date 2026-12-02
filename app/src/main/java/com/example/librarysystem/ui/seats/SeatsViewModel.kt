@@ -33,6 +33,8 @@ class SeatsViewModel : ViewModel() {
         private set
     var notice: String? by mutableStateOf(null)
         private set
+    var bookingDialogMessage: String? by mutableStateOf(null)
+        private set
     var busy: Boolean by mutableStateOf(false)
         private set
 
@@ -85,6 +87,10 @@ class SeatsViewModel : ViewModel() {
     }
 
     fun loadSeatOptions(roomId: String, date: String, startTime: String) {
+        if (studentNo == null) {
+            notice = "Please sign in with a student account to select a seat."
+            return
+        }
         loadingSeatOptions = true
         seatOptions = emptyList()
         notice = null
@@ -92,11 +98,19 @@ class SeatsViewModel : ViewModel() {
             try {
                 seatOptions = SpaceRepository.seatOptions(roomId, date, startTime)
             } catch (e: Exception) {
-                notice = e.message ?: "Could not load seats."
+                notice = when {
+                    "permission denied" in (e.message ?: "").lowercase() ->
+                        "Please sign in again to check seat availability."
+                    else -> "Could not load seat availability. Please try again."
+                }
             } finally {
                 loadingSeatOptions = false
             }
         }
+    }
+
+    fun dismissBookingDialog() {
+        bookingDialogMessage = null
     }
 
     private fun refreshOccupied() {
@@ -125,9 +139,13 @@ class SeatsViewModel : ViewModel() {
         seatId: String,
         onBooked: () -> Unit
     ) {
-        val me = studentNo ?: run { notice = "Please login first."; return }
+        val me = studentNo ?: run {
+            bookingDialogMessage = "Please sign in with a student account to book a seat."
+            return
+        }
         busy = true
         notice = null
+        bookingDialogMessage = null
         viewModelScope.launch {
             try {
                 val booking = SpaceRepository.book(me, spaceId, date, slot, seatId)
@@ -135,7 +153,21 @@ class SeatsViewModel : ViewModel() {
                 onBooked()
                 load()
             } catch (e: Exception) {
-                notice = e.message ?: "Could not book this slot."
+                val error = (e.message ?: "").lowercase()
+                bookingDialogMessage = when {
+                    "only one seat can be booked" in error ||
+                        "already booked this time slot" in error ||
+                        "room_booking_one_active_per_student_slot_uidx" in error ->
+                        "You can only book one seat for the same date and time."
+                    "room_booking_active_seat_slot_uidx" in error ||
+                        "room_booking_no_overlap" in error ||
+                        "seat is no longer available" in error ||
+                        "already booked for that time" in error ->
+                        "This seat or time slot is no longer available. Please choose another seat."
+                    "permission denied" in error ->
+                        "Please sign in again to book a seat."
+                    else -> "Could not complete the booking. Please try again."
+                }
                 loadingSeatOptions = true
                 try {
                     seatOptions = SpaceRepository.seatOptions(spaceId, date, slot)
@@ -165,15 +197,27 @@ class SeatsViewModel : ViewModel() {
         }
     }
 
-    fun checkIn(booking: SeatBooking, code: String) {
+    fun clearNotice() {
+        notice = null
+    }
+
+    fun checkIn(booking: SeatBooking, code: String, onCheckedIn: () -> Unit) {
         busy = true
+        notice = null
         viewModelScope.launch {
             try {
                 SpaceRepository.checkIn(booking.id, code, booking.spaceId)
                 notice = "Checked in. Enjoy!"
+                onCheckedIn()
                 load()
             } catch (e: Exception) {
-                notice = e.message ?: "Check-in failed."
+                notice = when {
+                    "invalid or expired kiosk code" in (e.message ?: "").lowercase() ->
+                        "The kiosk code is invalid or expired. Ask staff to refresh it."
+                    "check-in window" in (e.message ?: "").lowercase() ->
+                        "The check-in window has closed."
+                    else -> "Could not check in. Please try again."
+                }
             } finally {
                 busy = false
             }

@@ -23,7 +23,8 @@ sealed class StaffTab(val route: String, val label: String, val icon: ImageVecto
     data object Borrow : StaffTab("borrow-desk", "Borrow", Icons.Filled.SwapHoriz)
     data object Books : StaffTab("manage", "Books", Icons.Filled.MenuBook)
     data object Students : StaffTab("students", "Students", Icons.Filled.School)
+    data object Kiosk : StaffTab("seat-kiosk", "Kiosk", Icons.Filled.EventSeat)
     data object Profile : StaffTab("profile", "Profile", Icons.Filled.AccountCircle)
 }
 
-val staffTabs = listOf(StaffTab.Borrow, StaffTab.Books, StaffTab.Students, StaffTab.Profile)
+val staffTabs = listOf(StaffTab.Borrow, StaffTab.Books, StaffTab.Students, StaffTab.Kiosk, StaffTab.Profile)

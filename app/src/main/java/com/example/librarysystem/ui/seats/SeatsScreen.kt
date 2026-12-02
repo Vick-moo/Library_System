@@ -53,15 +53,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.librarysystem.data.DynamicCode
 import com.example.librarysystem.data.model.DueDateText
 import com.example.librarysystem.data.model.SeatBooking
 import com.example.librarysystem.data.model.Space
 import com.example.librarysystem.ui.components.LibraryTopAppBar
-import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -80,6 +78,7 @@ private data class SeatTimeSelection(
 @Composable
 fun SeatsScreen(
     onOpenCalendar: () -> Unit = {},
+    onNeedLogin: () -> Unit = {},
     vm: SeatsViewModel = viewModel()
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 spaces, 1 my bookings
@@ -174,8 +173,12 @@ fun SeatsScreen(
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             if (tab == 0) {
                                 SpacesTab(vm, s.spaces) { space, date, slot ->
-                                    pendingSelection = SeatTimeSelection(space, date, slot)
-                                    selectedSeatId = null
+                                    if (vm.studentNo == null) {
+                                        onNeedLogin()
+                                    } else {
+                                        pendingSelection = SeatTimeSelection(space, date, slot)
+                                        selectedSeatId = null
+                                    }
                                 }
                             } else {
                                 BookingsTab(vm, s.myBookings)
@@ -192,6 +195,16 @@ fun SeatsScreen(
                 }
             }
         }
+    }
+    vm.bookingDialogMessage?.let { message ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = vm::dismissBookingDialog,
+            title = { Text("Booking not completed") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = vm::dismissBookingDialog) { Text("OK") }
+            }
+        )
     }
 }
 
@@ -371,8 +384,9 @@ private fun SpaceCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     slots.forEach { slot ->
                         val full = (occupied[slot] ?: 0) >= space.capacity
+                        val bookingClosed = seatBookingClosed(selectedDate, slot)
                         OutlinedButton(
-                            enabled = !full && !busy,
+                            enabled = !full && !bookingClosed && !busy,
                             onClick = { onSelectTime(slot) },
                             modifier = Modifier.width(96.dp).height(66.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -385,7 +399,11 @@ private fun SpaceCard(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    if (full) "Full" else "1 hour",
+                                    when {
+                                        bookingClosed -> "Closed"
+                                        full -> "Full"
+                                        else -> "1 hour"
+                                    },
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -394,7 +412,7 @@ private fun SpaceCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Student books directly — no approval. 15 min late = auto release.",
+                    "Booking closes 30 min before start. No-show releases after 15 min.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -410,6 +428,12 @@ private fun formatSeatTime(time: String): String =
     runCatching {
         LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
     }.getOrDefault(time)
+
+private fun seatBookingClosed(date: String, startTime: String): Boolean {
+    val day = runCatching { LocalDate.parse(date) }.getOrNull() ?: return false
+    val start = runCatching { LocalTime.parse(startTime) }.getOrNull() ?: return false
+    return !day.atTime(start).isAfter(LocalDateTime.now().plusMinutes(30))
+}
 
 @Composable
 private fun SeatSelectionScreen(
@@ -685,7 +709,13 @@ private fun BookingsTab(vm: SeatsViewModel, bookings: List<SeatBooking>) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (b.status == "booked") {
-                            Button(onClick = { checkInTarget = b }, enabled = !vm.busy) {
+                            Button(
+                                onClick = {
+                                    vm.clearNotice()
+                                    checkInTarget = b
+                                },
+                                enabled = !vm.busy
+                            ) {
                                 Text("Check in")
                             }
                             OutlinedButton(onClick = { vm.cancel(b.id) }, enabled = !vm.busy) {
@@ -716,39 +746,28 @@ private fun BookingsTab(vm: SeatsViewModel, bookings: List<SeatBooking>) {
         CheckInDialog(
             booking = b,
             busy = vm.busy,
+            errorMessage = vm.notice,
             onDismiss = { checkInTarget = null },
-            onConfirm = { code ->
-                checkInTarget = null
-                vm.checkIn(b, code)
-            }
+            onConfirm = { code -> vm.checkIn(b, code) { checkInTarget = null } }
         )
     }
 }
 
 /**
- * Self check-in: the kiosk tablet in the room shows the same rotating code.
- * Prototype shows the code + countdown; the student types it (scan = same).
+ * Students enter the rotating code shown on the staff-only kiosk screen.
  */
 @Composable
 private fun CheckInDialog(
     booking: SeatBooking,
     busy: Boolean,
+    errorMessage: String?,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var kiosk by remember { mutableStateOf(DynamicCode.current(booking.spaceId)) }
-    var left by remember { mutableStateOf(DynamicCode.secondsLeft()) }
-    LaunchedEffect(booking.spaceId) {
-        while (true) {
-            kiosk = DynamicCode.current(booking.spaceId)
-            left = DynamicCode.secondsLeft()
-            delay(1000)
-        }
-    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Scan kiosk to check in") },
+        title = { Text("Check in at the kiosk") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -756,27 +775,25 @@ private fun CheckInDialog(
                         (booking.seatNo?.let { " · Seat $it" } ?: "")
                 )
                 Text(
-                    "Kiosk code (rotates every 3 min):",
+                    "Enter the 6-digit code shown on the staff kiosk.",
                     style = MaterialTheme.typography.labelMedium
                 )
-                Text(kiosk, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Refreshes in ${left}s — screenshots expire.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 OutlinedTextField(
                     value = code,
                     onValueChange = { if (it.length <= 6) code = it.filter(Char::isDigit) },
-                    label = { Text("Enter kiosk code") },
+                    label = { Text("Kiosk code") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(if (code.isBlank()) kiosk else code) }, enabled = !busy) {
-                Text("Check in")
+            TextButton(
+                onClick = { onConfirm(code.trim()) },
+                enabled = !busy && code.length == 6
+            ) {
+                Text(if (busy) "Checking in…" else "Check in")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }

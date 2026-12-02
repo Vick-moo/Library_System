@@ -34,6 +34,7 @@ import com.example.librarysystem.ui.books.CategoryScreen
 import com.example.librarysystem.ui.borrow.MyBorrowScreen
 import com.example.librarysystem.ui.calendar.BookingCalendarScreen
 import com.example.librarysystem.ui.seats.SeatsScreen
+import com.example.librarysystem.ui.seats.SeatKioskScreen
 import com.example.librarysystem.ui.manage.BookFormScreen
 import com.example.librarysystem.ui.manage.BookManageScreen
 import com.example.librarysystem.ui.manage.CopyEditScreen
@@ -155,8 +156,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                             NavigationBarItem(
                                 selected = current == tab.route,
                                 onClick = {
-                                    if (tab.route == "borrow" && authVm.loggedInEmail == null) {
-                                        pendingRoute = "borrow"
+                                    if (tab.route in setOf("borrow", "seats") && authVm.loggedInEmail == null) {
+                                        pendingRoute = tab.route
                                         stack = listOf("login")
                                     } else {
                                         goTab(tab.route)
@@ -217,7 +218,25 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     onDone = { goTab("home") },
                     onBack = ::back
                 )
-                "seats" -> SeatsScreen(onOpenCalendar = { go("calendar") })
+                "seats" -> SeatsScreen(
+                    onOpenCalendar = { go("calendar") },
+                    onNeedLogin = {
+                        pendingRoute = "seats"
+                        stack = listOf("login")
+                    }
+                )
+                "seat-kiosk" -> if (authVm.staffRole != null) {
+                    SeatKioskScreen()
+                } else {
+                    HomeScreen(
+                        authKey = authVm.loggedInEmail ?: "guest",
+                        onOpenBook = ::openBook,
+                        onSeeAll = { cat ->
+                            selectedCategory = cat
+                            go("category")
+                        }
+                    )
+                }
                 "borrow" -> if (authVm.loggedInEmail == null) {
                     LaunchedEffect(Unit) { goTab("login") }
                 } else {
