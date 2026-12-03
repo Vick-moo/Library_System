@@ -50,7 +50,7 @@ object LabelPdf {
 
             val qrSize = minOf(cellW, cellH) * 0.62f
             val qrX = left + (cellW - qrSize) / 2
-            val qr = QrCodes.bitmap(QrCodes.payload(item.isbn, item.copyNo), 512)
+            val qr = QrCodes.bitmap(QrCodes.payload(item.copyNo), 512)
             canvas.drawBitmap(
                 qr, null,
                 RectF(qrX, top + 4f, qrX + qrSize, top + 4f + qrSize),

@@ -225,8 +225,6 @@ fun BookManageScreen(
         vm.book?.let { book ->
             QrLabelDialog(
                 title = book.title,
-                subtitle = "Copy ${copy.copyNo}",
-                isbn = book.isbn,
                 copyNo = copy.copyNo,
                 onDismiss = { qrCopy = null }
             )

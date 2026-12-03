@@ -9,26 +9,32 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 /**
  * Library QR labels.
  *
- * Payload is `ISBN|COPY_NO` (for example `9780553380163|C1`) so a scan can
- * identify both the title and the exact physical copy. `|` is used instead of
- * `-` because ISBNs are sometimes typed with hyphens.
+ * Payload is the copy number alone (for example `9780553380163-01`). The copy
+ * number already starts with the ISBN, so repeating the ISBN would only make
+ * the label longer and the QR denser.
  */
 object QrCodes {
 
     private const val SEPARATOR = '|'
 
-    fun payload(isbn: String?, copyNo: String): String =
-        "${isbn?.trim().orEmpty()}${SEPARATOR}${copyNo.trim()}"
+    fun payload(copyNo: String): String = copyNo.trim()
 
-    /** Splits a scanned payload; returns null when it is not a library label. */
+    /**
+     * Splits a scanned payload into ISBN and copy number. Labels printed before
+     * this change still carry `ISBN|COPY_NO`, so both formats are accepted.
+     */
     fun parse(raw: String): Pair<String, String>? {
         val text = raw.trim()
+        if (text.isEmpty()) return null
         val idx = text.indexOf(SEPARATOR)
-        if (idx <= 0 || idx == text.lastIndex) return null
-        val isbn = text.substring(0, idx).trim()
-        val copyNo = text.substring(idx + 1).trim()
-        if (isbn.isEmpty() || copyNo.isEmpty()) return null
-        return isbn to copyNo
+        if (idx > 0 && idx < text.lastIndex) {
+            val isbn = text.substring(0, idx).trim()
+            val copyNo = text.substring(idx + 1).trim()
+            if (isbn.isNotEmpty() && copyNo.isNotEmpty()) return isbn to copyNo
+        }
+        val cut = text.lastIndexOf('-')
+        val isbn = if (cut > 0) text.substring(0, cut).trim() else text
+        return isbn to text
     }
 
     /** ISBN part of a scanned label, or the raw text when it is not one. */

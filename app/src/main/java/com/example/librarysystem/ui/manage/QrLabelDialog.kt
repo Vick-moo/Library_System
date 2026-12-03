@@ -38,13 +38,11 @@ import com.example.librarysystem.util.QrExport
 @Composable
 fun QrLabelDialog(
     title: String,
-    subtitle: String,
-    isbn: String?,
     copyNo: String,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val payload = remember(isbn, copyNo) { QrCodes.payload(isbn, copyNo) }
+    val payload = remember(copyNo) { QrCodes.payload(copyNo) }
     val bitmap = remember(payload) { QrCodes.bitmap(payload) }
     val safeName = "label-${copyNo.ifBlank { "copy" }}"
 
@@ -58,12 +56,6 @@ fun QrLabelDialog(
                     title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
