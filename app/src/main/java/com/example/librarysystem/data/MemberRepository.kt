@@ -278,4 +278,18 @@ object MemberRepository {
             "promote_to_librarian",
             mapOf("p_account_id" to accountId)
         ).decodeAs<String>()
+
+    /**
+     * Staff-assisted reset: sets a temporary password on the account's login.
+     * Used when the student cannot receive the recovery email.
+     */
+    suspend fun setPassword(accountId: String, password: String) {
+        supabase.postgrest.rpc(
+            "staff_set_password",
+            mapOf(
+                "p_account_id" to accountId,
+                "p_password" to password
+            )
+        )
+    }
 }

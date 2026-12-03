@@ -143,6 +143,8 @@ fun MemberDetailScreen(
     val context = LocalContext.current
     var showAnonymise by remember { mutableStateOf(false) }
     var showPromote by remember { mutableStateOf(false) }
+    var showPassword by remember { mutableStateOf(false) }
+    var tempPassword by remember { mutableStateOf("") }
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -203,6 +205,17 @@ fun MemberDetailScreen(
                         ) {
                             Text("Make librarian")
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            tempPassword = "Temp" + (1000..9999).random()
+                            showPassword = true
+                        },
+                        enabled = !vm.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Set temporary password")
                     }
                 }
 
@@ -283,6 +296,45 @@ fun MemberDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPromote = false }, enabled = !vm.busy) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showPassword) {
+        var pw by remember(tempPassword) { mutableStateOf(tempPassword) }
+        AlertDialog(
+            onDismissRequest = { if (!vm.busy) showPassword = false },
+            title = { Text("Temporary password") },
+            text = {
+                Column {
+                    Text(
+                        "Read this to the student at the counter. They log in with it, then " +
+                            "change it from Settings."
+                    )
+                    OutlinedTextField(
+                        value = pw,
+                        onValueChange = { if (it.length <= 30) pw = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    Text(
+                        "At least 8 characters, with letters and numbers.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.setPassword(pw) { showPassword = false } },
+                    enabled = !vm.busy && pw.length >= 8
+                ) { Text("Set") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPassword = false }, enabled = !vm.busy) {
                     Text("Cancel")
                 }
             }

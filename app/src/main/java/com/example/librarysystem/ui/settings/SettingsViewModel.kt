@@ -59,6 +59,30 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
+    /** Signed-in password change; no email involved. */
+    fun changePassword(password: String, onDone: () -> Unit = {}) {
+        if (password.length < 8 ||
+            !password.any { it.isLetter() } ||
+            !password.any { it.isDigit() }
+        ) {
+            notice = "Password must be 8+ chars with letters and numbers"
+            return
+        }
+        saving = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.updatePassword(password)
+                notice = "Password changed."
+                onDone()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     fun save(phone: String, onSaved: () -> Unit) {
         saving = true
         notice = null

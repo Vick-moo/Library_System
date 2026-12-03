@@ -16,14 +16,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.ui.components.LibraryTopAppBar
@@ -83,6 +87,7 @@ fun SettingsScreen(
                         onBack()
                     }
                 },
+                onChangePassword = { pw, done -> vm.changePassword(pw) { done() } },
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
         }
@@ -94,9 +99,11 @@ private fun EditContactForm(
     state: SettingsUiState.Ready,
     saving: Boolean,
     onSave: (String) -> Unit,
+    onChangePassword: (String, () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var phone by remember(state.email) { mutableStateOf(state.phone) }
+    var showPassword by remember { mutableStateOf(false) }
     val changed = phone.trim() != state.phone.trim()
 
     Column(
@@ -200,7 +207,73 @@ private fun EditContactForm(
         ) {
             Text(if (saving) "Saving…" else "Save changes")
         }
+
+        OutlinedButton(
+            onClick = { showPassword = true },
+            enabled = !saving,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Change password")
+        }
     }
+
+    if (showPassword) {
+        ChangePasswordDialog(
+            busy = saving,
+            onDismiss = { showPassword = false },
+            onConfirm = { pw -> onChangePassword(pw) { showPassword = false } }
+        )
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var pw by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    val ok = pw.length >= 8 && pw == confirm
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Change password") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = pw,
+                    onValueChange = { pw = it },
+                    label = { Text("New password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    supportingText = { Text("8+ characters, with letters and numbers") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirm,
+                    onValueChange = { confirm = it },
+                    label = { Text("Confirm password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (confirm.isNotBlank() && pw != confirm) {
+                    Text(
+                        "Passwords do not match",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(pw) }, enabled = ok && !busy) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
+        }
+    )
 }
 
 private fun initials(name: String?, email: String): String {

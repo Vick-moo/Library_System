@@ -176,10 +176,36 @@ class MemberDetailViewModel(private val accountId: String) : ViewModel() {
         }
     }
 
+    /**
+     * Staff-assisted password reset. The temporary password is shown to staff
+     * once, so they can hand it to the student at the counter.
+     */
+    fun setPassword(password: String, onDone: () -> Unit = {}) {
+        if (password.length < 8) {
+            notice = "Use at least 8 characters."
+            return
+        }
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                MemberRepository.setPassword(accountId, password)
+                notice = "Password set. Give the temporary password to the student."
+                onDone()
+            } catch (e: Exception) {
+                notice = friendly(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun friendly(e: Exception): String {
         val m = (e.message ?: "").lowercase()
         return when {
             "head_librarian_only" in m -> "Only the head librarian can promote a student."
+            "weak_password" in m -> "Use at least 8 characters."
+            "no_login" in m -> "This account has no login record. It may need re-registering."
             "already_staff" in m -> "This account is already staff."
             "not_a_student" in m -> "Only student accounts can be promoted."
             "must_be_expired" in m -> "Only an expired membership can be anonymised."
