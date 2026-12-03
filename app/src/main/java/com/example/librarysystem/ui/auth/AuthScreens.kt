@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,8 +31,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -51,6 +56,9 @@ fun LoginScreen(
     onGuest: () -> Unit,
     onBack: () -> Unit
 ) {
+    var showReset by remember { mutableStateOf(false) }
+    var resetEmail by remember { mutableStateOf("") }
+
     LaunchedEffect(Unit) { vm.clearInputs() }
     Scaffold(topBar = {
         LibraryTopAppBar(title = "Login", onBack = onBack)
@@ -76,6 +84,16 @@ fun LoginScreen(
                 label = "Password",
                 isPassword = true
             )
+            TextButton(
+                onClick = {
+                    resetEmail = vm.email
+                    showReset = true
+                },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text("Forgot password?")
+            }
+            vm.info?.let { Text(it) }
             vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 onClick = { vm.login(onLoggedIn) },
@@ -83,8 +101,9 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
-                    strokeWidth = 2.dp
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
                 ) else Text("Login")
             }
             TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -94,6 +113,40 @@ fun LoginScreen(
                 Text("Continue as guest")
             }
         }
+    }
+
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { if (!vm.loading) showReset = false },
+            title = { Text("Reset password") },
+            text = {
+                Column {
+                    Text(
+                        "Enter your school email. If it is registered, we will send a link " +
+                            "to set a new password."
+                    )
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it },
+                        label = { Text("School email") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.sendPasswordReset(resetEmail) { showReset = false } },
+                    enabled = !vm.loading && resetEmail.isNotBlank()
+                ) { Text("Send link") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReset = false }, enabled = !vm.loading) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
@@ -140,8 +193,9 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
-                    strokeWidth = 2.dp
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
                 ) else Text("Send code")
             }
             TextButton(onClick = onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -188,8 +242,9 @@ fun VerifyScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
-                    strokeWidth = 2.dp
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
                 ) else Text("Verify")
             }
             TextButton(

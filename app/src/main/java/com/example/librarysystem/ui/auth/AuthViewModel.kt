@@ -145,6 +145,32 @@ class AuthViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Sends the recovery email. The message is deliberately vague so the screen
+     * cannot be used to check whether an address is registered.
+     */
+    fun sendPasswordReset(emailInput: String, onSent: () -> Unit = {}) {
+        val mail = emailInput.trim()
+        if (!mail.contains("@")) {
+            error = "Please enter a valid email"
+            return
+        }
+        loading = true
+        error = null
+        info = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.requestPasswordReset(mail)
+                info = "If $mail is registered, a reset link has been sent. Check the inbox and spam folder."
+                onSent()
+            } catch (e: Exception) {
+                error = friendlyError(e, "Could not send the reset email. Try again.")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     fun register(onVerify: () -> Unit) {
         if (!validEmail() || !validPassword()) return
         loading = true

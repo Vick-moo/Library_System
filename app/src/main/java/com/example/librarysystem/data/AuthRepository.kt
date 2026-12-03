@@ -92,6 +92,14 @@ object AuthRepository {
         }
     }
 
+    /**
+     * Sends the Supabase recovery email. The student opens the link and sets a
+     * new password there, then logs in normally.
+     */
+    suspend fun requestPasswordReset(email: String) {
+        supabase.auth.resetPasswordForEmail(email.trim())
+    }
+
     suspend fun signOut() {
         supabase.auth.signOut()
     }
