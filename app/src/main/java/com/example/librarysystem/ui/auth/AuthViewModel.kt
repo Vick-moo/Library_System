@@ -171,6 +171,52 @@ class AuthViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Step 2: redeem the recovery code and set a new password, without needing
+     * the emailed link to open anything.
+     */
+    fun verifyRecovery(
+        emailInput: String,
+        codeInput: String,
+        newPassword: String,
+        onDone: () -> Unit = {}
+    ) {
+        val mail = emailInput.trim()
+        val code = codeInput.trim()
+
+        if (code.length != 6) {
+            error = "Enter the 6-digit code from the email"
+            return
+        }
+        if (newPassword.length < 8 ||
+            !newPassword.any { it.isLetter() } ||
+            !newPassword.any { it.isDigit() }
+        ) {
+            error = "Password must be 8+ chars with letters and numbers"
+            return
+        }
+
+        loading = true
+        error = null
+        info = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.verifyRecoveryCode(mail, code)
+                AuthRepository.updatePassword(newPassword)
+                AuthRepository.signOut()
+                info = "Password changed. Please login with the new password."
+                onDone()
+            } catch (e: Exception) {
+                error = friendlyError(
+                    e,
+                    "Could not reset the password. Check the code and try again."
+                )
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     fun register(onVerify: () -> Unit) {
         if (!validEmail() || !validPassword()) return
         loading = true

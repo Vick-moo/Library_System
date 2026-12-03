@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -58,6 +59,9 @@ fun LoginScreen(
 ) {
     var showReset by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
+    var resetStep by remember { mutableStateOf(0) }
+    var resetCode by remember { mutableStateOf("") }
+    var resetPassword by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.clearInputs() }
     Scaffold(topBar = {
@@ -101,9 +105,9 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp,
+                    color = Color.White
                 ) else Text("Login")
             }
             TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -117,34 +121,82 @@ fun LoginScreen(
 
     if (showReset) {
         AlertDialog(
-            onDismissRequest = { if (!vm.loading) showReset = false },
-            title = { Text("Reset password") },
+            onDismissRequest = {
+                if (!vm.loading) {
+                    showReset = false
+                    resetStep = 0
+                }
+            },
+            title = { Text(if (resetStep == 0) "Reset password" else "Enter the code") },
             text = {
                 Column {
-                    Text(
-                        "Enter your school email. If it is registered, we will send a link " +
-                            "to set a new password."
-                    )
-                    OutlinedTextField(
-                        value = resetEmail,
-                        onValueChange = { resetEmail = it },
-                        label = { Text("School email") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                    )
+                    if (resetStep == 0) {
+                        Text(
+                            "Enter your school email. We will send a 6-digit code to it. " +
+                                "The emailed link does not need to be opened."
+                        )
+                        OutlinedTextField(
+                            value = resetEmail,
+                            onValueChange = { resetEmail = it },
+                            label = { Text("School email") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        )
+                    } else {
+                        Text(
+                            "We sent a 6-digit code to $resetEmail. Enter it below with your " +
+                                "new password."
+                        )
+                        OutlinedTextField(
+                            value = resetCode,
+                            onValueChange = { if (it.length <= 6) resetCode = it.filter { c -> c.isDigit() } },
+                            label = { Text("6-digit code") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        )
+                        OutlinedTextField(
+                            value = resetPassword,
+                            onValueChange = { resetPassword = it },
+                            label = { Text("New password") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = PasswordVisualTransformation(),
+                            supportingText = { Text("8+ characters, with letters and numbers") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = { vm.sendPasswordReset(resetEmail) { showReset = false } },
-                    enabled = !vm.loading && resetEmail.isNotBlank()
-                ) { Text("Send link") }
+                if (resetStep == 0) {
+                    TextButton(
+                        onClick = { vm.sendPasswordReset(resetEmail) { resetStep = 1 } },
+                        enabled = !vm.loading && resetEmail.isNotBlank()
+                    ) { Text("Send code") }
+                } else {
+                    TextButton(
+                        onClick = {
+                            vm.verifyRecovery(resetEmail, resetCode, resetPassword) {
+                                showReset = false
+                                resetStep = 0
+                                resetCode = ""
+                                resetPassword = ""
+                            }
+                        },
+                        enabled = !vm.loading && resetCode.length == 6
+                    ) { Text("Set password") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showReset = false }, enabled = !vm.loading) {
-                    Text("Cancel")
-                }
+                TextButton(
+                    onClick = {
+                        showReset = false
+                        resetStep = 0
+                    },
+                    enabled = !vm.loading
+                ) { Text("Cancel") }
             }
         )
     }
@@ -193,9 +245,9 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp,
+                    color = Color.White
                 ) else Text("Send code")
             }
             TextButton(onClick = onBackToLogin, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -242,9 +294,9 @@ fun VerifyScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (vm.loading) CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp,
+                    color = Color.White
                 ) else Text("Verify")
             }
             TextButton(

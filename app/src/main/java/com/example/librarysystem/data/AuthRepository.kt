@@ -100,6 +100,19 @@ object AuthRepository {
         supabase.auth.resetPasswordForEmail(email.trim())
     }
 
+    /** Step 2 of the in-app reset: redeem the 6-digit recovery code. */
+    suspend fun verifyRecoveryCode(email: String, code: String) {
+        supabase.auth.verifyEmailOtp(
+            type = OtpType.Email.RECOVERY,
+            email = email.trim(),
+            token = code.trim()
+        )
+    }
+
+    suspend fun updatePassword(newPassword: String) {
+        supabase.auth.updateUser { password = newPassword }
+    }
+
     suspend fun signOut() {
         supabase.auth.signOut()
     }
