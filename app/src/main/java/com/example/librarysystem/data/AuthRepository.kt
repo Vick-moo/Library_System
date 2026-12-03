@@ -93,20 +93,27 @@ object AuthRepository {
     }
 
     /**
-     * Sends the Supabase recovery email. The student opens the link and sets a
-     * new password there, then logs in normally.
+     * Prototype reset: issues a 6-digit code and returns it so the app can show
+     * it on screen. The email template cannot be relied on here because mail
+     * scanners consume the link before the student clicks it.
      */
-    suspend fun requestPasswordReset(email: String) {
-        supabase.auth.resetPasswordForEmail(email.trim())
+    suspend fun requestResetCode(email: String): String? {
+        val code = supabase.postgrest.rpc(
+            "request_password_reset",
+            mapOf("p_email" to email.trim())
+        ).decodeAs<String>()
+        return code.ifBlank { null }
     }
 
-    /** Step 2 of the in-app reset: redeem the 6-digit recovery code. */
-    suspend fun verifyRecoveryCode(email: String, code: String) {
-        supabase.auth.verifyEmailOtp(
-            type = OtpType.Email.RECOVERY,
-            email = email.trim(),
-            token = code.trim()
-        )
+    suspend fun redeemResetCode(email: String, code: String, newPassword: String) {
+        supabase.postgrest.rpc(
+            "redeem_password_reset",
+            mapOf(
+                "p_email" to email.trim(),
+                "p_code" to code.trim(),
+                "p_password" to newPassword
+            )
+        ).decodeAs<Boolean>()
     }
 
     suspend fun updatePassword(newPassword: String) {

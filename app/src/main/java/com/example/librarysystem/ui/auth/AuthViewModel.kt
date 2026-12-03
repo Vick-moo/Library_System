@@ -123,6 +123,12 @@ class AuthViewModel : ViewModel() {
             ErrorText.isNetwork(e) -> ErrorText.OFFLINE
             "email" in m && "invalid" in m ->
                 "That email address does not look right."
+            "bad_code" in m -> "That code is wrong. Check the digits and try again."
+            "expired" in m -> "That code has expired. Request a new one."
+            "too_many" in m -> "Too many attempts. Request a new code."
+            "no_code" in m -> "Request a code first."
+            "no_login" in m -> "This account has no login record."
+            "weak_password" in m -> "Password must be 8+ chars with letters and numbers"
             else -> fallback
         }
     }
@@ -146,8 +152,9 @@ class AuthViewModel : ViewModel() {
     }
 
     /**
-     * Sends the recovery email. The message is deliberately vague so the screen
-     * cannot be used to check whether an address is registered.
+     * Step 1: issues a reset code. In this prototype the code is shown on screen
+     * instead of emailed, because mail scanners consume the emailed link before
+     * the student can open it.
      */
     fun sendPasswordReset(emailInput: String, onSent: () -> Unit = {}) {
         val mail = emailInput.trim()
@@ -158,13 +165,19 @@ class AuthViewModel : ViewModel() {
         loading = true
         error = null
         info = null
+        resetCode = null
         viewModelScope.launch {
             try {
-                AuthRepository.requestPasswordReset(mail)
-                info = "If $mail is registered, a reset link has been sent. Check the inbox and spam folder."
+                val code = AuthRepository.requestResetCode(mail)
+                resetCode = code
+                info = if (code == null) {
+                    "If $mail is registered, a reset code has been issued."
+                } else {
+                    "Enter the code shown below, then choose a new password."
+                }
                 onSent()
             } catch (e: Exception) {
-                error = friendlyError(e, "Could not send the reset email. Try again.")
+                error = friendlyError(e, "Could not start the reset. Try again.")
             } finally {
                 loading = false
             }
@@ -201,9 +214,8 @@ class AuthViewModel : ViewModel() {
         info = null
         viewModelScope.launch {
             try {
-                AuthRepository.verifyRecoveryCode(mail, code)
-                AuthRepository.updatePassword(newPassword)
-                AuthRepository.signOut()
+                AuthRepository.redeemResetCode(mail, code, newPassword)
+                resetCode = null
                 info = "Password changed. Please login with the new password."
                 onDone()
             } catch (e: Exception) {
@@ -216,6 +228,9 @@ class AuthViewModel : ViewModel() {
             }
         }
     }
+
+    /** Issued reset code, shown on screen in prototype mode. */
+    var resetCode by mutableStateOf<String?>(null)
 
     fun register(onVerify: () -> Unit) {
         if (!validEmail() || !validPassword()) return
