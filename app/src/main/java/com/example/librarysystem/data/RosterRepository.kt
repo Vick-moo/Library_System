@@ -23,7 +23,8 @@ private data class NewWhitelistRow(
     @SerialName("student_no") val studentNo: String,
     val email: String,
     @SerialName("full_name") val fullName: String,
-    @SerialName("added_by") val addedBy: String? = null
+    @SerialName("added_by") val addedBy: String? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null
 )
 
 /** One roster entry: a person allowed to register. */
@@ -92,14 +93,15 @@ object RosterRepository {
         }
     }
 
-    suspend fun add(studentNo: String, fullName: String, email: String) {
+    suspend fun add(studentNo: String, fullName: String, email: String, dateOfBirth: String? = null) {
         val staffNo = try { AuthRepository.myStaffNo() } catch (_: Exception) { null }
         supabase.from("access_whitelist").insert(
             NewWhitelistRow(
                 studentNo = studentNo.trim().uppercase(),
                 email = email.trim().lowercase(),
                 fullName = fullName.trim(),
-                addedBy = staffNo
+                addedBy = staffNo,
+                dateOfBirth = dateOfBirth?.trim()?.ifBlank { null }
             )
         )
     }

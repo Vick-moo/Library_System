@@ -164,8 +164,8 @@ fun RosterContent(vm: RosterViewModel = viewModel()) {
         AddRosterDialog(
             busy = vm.busy,
             onDismiss = { showAdd = false },
-            onConfirm = { no, name, email ->
-                vm.add(no, name, email) { showAdd = false }
+            onConfirm = { no, name, email, dob ->
+                vm.add(no, name, email, dob) { showAdd = false }
             }
         )
     }
@@ -381,11 +381,12 @@ private fun initialsOf(name: String): String {
 private fun AddRosterDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String, String, String) -> Unit
+    onConfirm: (String, String, String, String) -> Unit
 ) {
     var studentNo by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var dob by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -414,6 +415,14 @@ private fun AddRosterDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = dob,
+                    onValueChange = { if (it.length <= 10) dob = it },
+                    label = { Text("Date of birth (YYYY-MM-DD)") },
+                    singleLine = true,
+                    supportingText = { Text("Used for password reset.") },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Text(
                     "They register with this email; a one-time code confirms it belongs to them.",
                     style = MaterialTheme.typography.labelSmall,
@@ -423,7 +432,7 @@ private fun AddRosterDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(studentNo, fullName, email) },
+                onClick = { onConfirm(studentNo, fullName, email, dob) },
                 enabled = !busy
             ) { Text("Add") }
         },

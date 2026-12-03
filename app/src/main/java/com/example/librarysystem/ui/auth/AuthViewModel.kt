@@ -124,6 +124,8 @@ class AuthViewModel : ViewModel() {
             "email" in m && "invalid" in m ->
                 "That email address does not look right."
             "bad_code" in m -> "That code is wrong. Check the digits and try again."
+            "bad_details" in m -> "Student number or date of birth is incorrect."
+            "not_found" in m -> "Student number or date of birth is incorrect."
             "expired" in m -> "That code has expired. Request a new one."
             "too_many" in m -> "Too many attempts. Request a new code."
             "no_code" in m -> "Request a code first."
@@ -152,53 +154,20 @@ class AuthViewModel : ViewModel() {
     }
 
     /**
-     * Step 1: issues a reset code. In this prototype the code is shown on screen
-     * instead of emailed, because mail scanners consume the emailed link before
-     * the student can open it.
+     * Self-service reset by student number and date of birth.
      */
-    fun sendPasswordReset(emailInput: String, onSent: () -> Unit = {}) {
-        val mail = emailInput.trim()
-        if (!mail.contains("@")) {
-            error = "Please enter a valid email"
-            return
-        }
-        loading = true
-        error = null
-        info = null
-        resetCode = null
-        viewModelScope.launch {
-            try {
-                val code = AuthRepository.requestResetCode(mail)
-                resetCode = code
-                info = if (code == null) {
-                    "If $mail is registered, a reset code has been issued."
-                } else {
-                    "Enter the code shown below, then choose a new password."
-                }
-                onSent()
-            } catch (e: Exception) {
-                error = friendlyError(e, "Could not start the reset. Try again.")
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    /**
-     * Step 2: redeem the recovery code and set a new password, without needing
-     * the emailed link to open anything.
-     */
-    fun verifyRecovery(
-        emailInput: String,
-        codeInput: String,
+    fun resetPasswordWithDob(
+        studentNo: String,
+        dob: String,
         newPassword: String,
         onDone: () -> Unit = {}
     ) {
-        val mail = emailInput.trim()
-        val code = codeInput.trim()
-
-        if (code.length != 6) {
-            error = "Enter the 6-digit code from the email"
+        if (studentNo.isBlank()) {
+            error = "Enter your student number"
+            return
+        }
+        if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(dob.trim())) {
+            error = "Enter your date of birth as YYYY-MM-DD"
             return
         }
         if (newPassword.length < 8 ||
@@ -208,29 +177,24 @@ class AuthViewModel : ViewModel() {
             error = "Password must be 8+ chars with letters and numbers"
             return
         }
-
         loading = true
         error = null
         info = null
         viewModelScope.launch {
             try {
-                AuthRepository.redeemResetCode(mail, code, newPassword)
-                resetCode = null
+                AuthRepository.resetPasswordWithDob(studentNo, dob, newPassword)
                 info = "Password changed. Please login with the new password."
                 onDone()
             } catch (e: Exception) {
                 error = friendlyError(
                     e,
-                    "Could not reset the password. Check the code and try again."
+                    "Could not reset the password. Check your details and try again."
                 )
             } finally {
                 loading = false
             }
         }
     }
-
-    /** Issued reset code, shown on screen in prototype mode. */
-    var resetCode by mutableStateOf<String?>(null)
 
     fun register(onVerify: () -> Unit) {
         if (!validEmail() || !validPassword()) return

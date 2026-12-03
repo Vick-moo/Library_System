@@ -48,15 +48,24 @@ class RosterViewModel : ViewModel() {
         }
     }
 
-    fun add(studentNo: String, fullName: String, email: String, onDone: () -> Unit = {}) {
+    fun add(
+        studentNo: String,
+        fullName: String,
+        email: String,
+        dateOfBirth: String,
+        onDone: () -> Unit = {}
+    ) {
         val no = studentNo.trim()
         val name = fullName.trim()
         val mail = email.trim()
+        val dob = dateOfBirth.trim()
 
         val problem = when {
             no.isEmpty() -> "Enter the student number."
             name.length < 2 -> "Enter the student's full name."
             !mail.contains("@") || !mail.contains(".") -> "Enter a valid email address."
+            dob.isNotEmpty() && !Regex("""\d{4}-\d{2}-\d{2}""").matches(dob) ->
+                "Enter the date of birth as YYYY-MM-DD."
             else -> null
         }
         if (problem != null) {
@@ -68,7 +77,7 @@ class RosterViewModel : ViewModel() {
         notice = null
         viewModelScope.launch {
             try {
-                RosterRepository.add(no, name, mail)
+                RosterRepository.add(no, name, mail, dob.ifBlank { null })
                 notice = "Added $name to the roster."
                 onDone()
                 load()

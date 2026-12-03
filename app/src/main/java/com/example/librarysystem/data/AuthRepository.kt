@@ -93,27 +93,22 @@ object AuthRepository {
     }
 
     /**
-     * Prototype reset: issues a 6-digit code and returns it so the app can show
-     * it on screen. The email template cannot be relied on here because mail
-     * scanners consume the link before the student clicks it.
+     * Self-service reset: student number + date of birth, no email involved.
+     * The server compares the stored date and rate-limits wrong guesses.
      */
-    suspend fun requestResetCode(email: String): String? {
-        val code = supabase.postgrest.rpc(
-            "request_password_reset",
-            mapOf("p_email" to email.trim())
-        ).decodeAs<String>()
-        return code.ifBlank { null }
-    }
-
-    suspend fun redeemResetCode(email: String, code: String, newPassword: String) {
+    suspend fun resetPasswordWithDob(
+        studentNo: String,
+        dateOfBirth: String,
+        newPassword: String
+    ) {
         supabase.postgrest.rpc(
-            "redeem_password_reset",
+            "reset_password_with_dob",
             mapOf(
-                "p_email" to email.trim(),
-                "p_code" to code.trim(),
+                "p_student_no" to studentNo.trim(),
+                "p_dob" to dateOfBirth.trim(),
                 "p_password" to newPassword
             )
-        ).decodeAs<Boolean>()
+        )
     }
 
     suspend fun updatePassword(newPassword: String) {
