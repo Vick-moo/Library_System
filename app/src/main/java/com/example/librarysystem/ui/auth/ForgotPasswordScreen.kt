@@ -64,7 +64,7 @@ fun ForgotPasswordScreen(
     var confirm by remember { mutableStateOf("") }
 
     Scaffold(
-        topBar = { LibraryTopAppBar(title = "", onBack = onBack) },
+        topBar = { LibraryTopAppBar(title = "Reset Password") },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
