@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.ui.components.LibraryTopAppBar
+import com.example.librarysystem.ui.components.PasswordField
 
 /**
  * Settings — contact details only.
@@ -107,7 +109,10 @@ private fun EditContactForm(
     val changed = phone.trim() != state.phone.trim()
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Card(Modifier.fillMaxWidth()) {
@@ -241,21 +246,18 @@ private fun ChangePasswordDialog(
         title = { Text("Change password") },
         text = {
             Column {
-                OutlinedTextField(
+                PasswordField(
                     value = pw,
                     onValueChange = { pw = it },
-                    label = { Text("New password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    supportingText = { Text("8+ characters, with letters and numbers") },
+                    label = "New password",
+                    supportingText = "8+ characters, with letters and numbers",
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Spacer(Modifier.height(8.dp))
+                PasswordField(
                     value = confirm,
                     onValueChange = { confirm = it },
-                    label = { Text("Confirm password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = "Confirm password",
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (confirm.isNotBlank() && pw != confirm) {

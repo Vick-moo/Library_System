@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.librarysystem.ui.components.LibraryTopAppBar
+import com.example.librarysystem.ui.components.PasswordField
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +59,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -119,6 +122,7 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -173,6 +177,7 @@ fun VerifyScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -221,29 +226,40 @@ private fun ScrollOnFocusField(
 ) {
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {
-                onValueChange(it)
-                scope.launch { requester.bringIntoView() }
-            },
-            label = { Text(label) },
-            singleLine = true,
-            visualTransformation =
-                if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { state ->
-                    if (state.isFocused) {
-                        scope.launch {
-                            requester.bringIntoView()
-                            kotlinx.coroutines.delay(350)
-                            requester.bringIntoView()
-                        }
-                    }
+    val fieldModifier = Modifier
+        .fillMaxWidth()
+        .onFocusChanged { state ->
+            if (state.isFocused) {
+                scope.launch {
+                    requester.bringIntoView()
+                    kotlinx.coroutines.delay(350)
+                    requester.bringIntoView()
                 }
-        )
+            }
+        }
+    Box(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+        if (isPassword) {
+            PasswordField(
+                value = value,
+                onValueChange = {
+                    onValueChange(it)
+                    scope.launch { requester.bringIntoView() }
+                },
+                label = label,
+                modifier = fieldModifier
+            )
+        } else {
+            OutlinedTextField(
+                value = value,
+                onValueChange = {
+                    onValueChange(it)
+                    scope.launch { requester.bringIntoView() }
+                },
+                label = { Text(label) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = fieldModifier
+            )
+        }
     }
 }
