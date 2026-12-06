@@ -62,14 +62,14 @@ fun LoginScreen(
     onBack: () -> Unit
 ) {
     var showReset by remember { mutableStateOf(false) }
-    var resetMode by remember { mutableStateOf(0) }
+    var showNewPassword by remember { mutableStateOf(false) }
+    var showDobReset by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
     var resetCode by remember { mutableStateOf("") }
-    var emailStep by remember { mutableStateOf(0) }
-    var resetStudentNo by remember { mutableStateOf("") }
-    var resetDob by remember { mutableStateOf("") }
     var resetPassword by remember { mutableStateOf("") }
     var resetConfirm by remember { mutableStateOf("") }
+    var resetStudentNo by remember { mutableStateOf("") }
+    var resetDob by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.clearInputs() }
     Scaffold(topBar = {
@@ -126,128 +126,112 @@ fun LoginScreen(
 
     if (showReset) {
         AlertDialog(
-            onDismissRequest = {
-                if (!vm.loading) {
-                    if (resetMode == 0 && emailStep == 2) vm.cancelRecovery()
-                    showReset = false
-                    emailStep = 0
-                }
-            },
+            onDismissRequest = { if (!vm.loading) showReset = false },
             title = { Text("Reset password") },
             text = {
                 Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = resetMode == 0,
-                            onClick = {
-                                resetMode = 0
-                                emailStep = 0
-                            },
-                            label = { Text("Email code") }
-                        )
-                        FilterChip(
-                            selected = resetMode == 1,
-                            onClick = { resetMode = 1 },
-                            label = { Text("Student ID") }
-                        )
+                    Text(
+                        "Enter your school email, send the code, then enter the 6-digit code you receive."
+                    )
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it },
+                        label = { Text("School email") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { vm.requestRecovery(resetEmail) },
+                            enabled = !vm.loading && resetEmail.isNotBlank()
+                        ) { Text("Send code") }
                     }
-
-                    if (resetMode == 0) {
-                        when (emailStep) {
-                            0 -> {
-                                Text(
-                                    "Enter your school email. We will send a 6-digit code.",
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                                OutlinedTextField(
-                                    value = resetEmail,
-                                    onValueChange = { resetEmail = it },
-                                    label = { Text("School email") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                )
-                            }
-
-                            1 -> {
-                                Text(
-                                    "We sent a 6-digit code to $resetEmail. Enter it to continue.",
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                                OutlinedTextField(
-                                    value = resetCode,
-                                    onValueChange = {
-                                        if (it.length <= 6) resetCode = it.filter { c -> c.isDigit() }
-                                    },
-                                    label = { Text("6-digit code") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                )
-                            }
-
-                            else -> {
-                                Text(
-                                    "Code verified. Choose a new password.",
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                                OutlinedTextField(
-                                    value = resetPassword,
-                                    onValueChange = { resetPassword = it },
-                                    label = { Text("New password") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    supportingText = { Text("8+ characters, with letters and numbers") },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                )
-                                OutlinedTextField(
-                                    value = resetConfirm,
-                                    onValueChange = { resetConfirm = it },
-                                    label = { Text("Confirm password") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    } else {
+                    OutlinedTextField(
+                        value = resetCode,
+                        onValueChange = {
+                            if (it.length <= 6) resetCode = it.filter { c -> c.isDigit() }
+                        },
+                        label = { Text("6-digit code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    vm.info?.let {
                         Text(
-                            "Enter your student number and date of birth, then choose a new password.",
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        OutlinedTextField(
-                            value = resetStudentNo,
-                            onValueChange = { resetStudentNo = it },
-                            label = { Text("Student number") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                        )
-                        OutlinedTextField(
-                            value = resetDob,
-                            onValueChange = { if (it.length <= 10) resetDob = it },
-                            label = { Text("Date of birth (YYYY-MM-DD)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = resetPassword,
-                            onValueChange = { resetPassword = it },
-                            label = { Text("New password") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            supportingText = { Text("8+ characters, with letters and numbers") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = resetConfirm,
-                            onValueChange = { resetConfirm = it },
-                            label = { Text("Confirm password") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
+                    vm.error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            showReset = false
+                            showDobReset = true
+                        }
+                    ) {
+                        Text("No access to your email? Use student number")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.verifyRecoveryCode(resetEmail, resetCode) {
+                            showReset = false
+                            showNewPassword = true
+                        }
+                    },
+                    enabled = !vm.loading && resetEmail.isNotBlank() && resetCode.length == 6
+                ) { Text("Verify") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReset = false }, enabled = !vm.loading) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
+    if (showNewPassword) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!vm.loading) {
+                    vm.cancelRecovery()
+                    showNewPassword = false
+                }
+            },
+            title = { Text("Set a new password") },
+            text = {
+                Column {
+                    Text("Code verified. Enter your new password.")
+                    OutlinedTextField(
+                        value = resetPassword,
+                        onValueChange = { resetPassword = it },
+                        label = { Text("New password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        supportingText = { Text("8+ characters, with letters and numbers") },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = resetConfirm,
+                        onValueChange = { resetConfirm = it },
+                        label = { Text("Confirm new password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     if (resetConfirm.isNotBlank() && resetPassword != resetConfirm) {
                         Text(
                             "Passwords do not match",
@@ -255,7 +239,6 @@ fun LoginScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
-
                     vm.error?.let {
                         Text(
                             it,
@@ -266,59 +249,107 @@ fun LoginScreen(
                 }
             },
             confirmButton = {
-                if (resetMode == 0 && emailStep == 0) {
-                    TextButton(
-                        onClick = { vm.requestRecovery(resetEmail) { emailStep = 1 } },
-                        enabled = !vm.loading && resetEmail.isNotBlank()
-                    ) { Text("Send code") }
-                } else if (resetMode == 0 && emailStep == 1) {
-                    TextButton(
-                        onClick = {
-                            vm.verifyRecoveryCode(resetEmail, resetCode) { emailStep = 2 }
-                        },
-                        enabled = !vm.loading && resetCode.length == 6
-                    ) { Text("Verify code") }
-                } else if (resetMode == 0) {
-                    TextButton(
-                        onClick = {
-                            vm.finishRecovery(resetPassword) {
-                                showReset = false
-                                emailStep = 0
-                                resetCode = ""
-                                resetPassword = ""
-                                resetConfirm = ""
-                            }
-                        },
-                        enabled = !vm.loading &&
-                            resetPassword == resetConfirm &&
-                            resetPassword.length >= 8
-                    ) { Text("Set password") }
-                } else {
-                    TextButton(
-                        onClick = {
-                            vm.resetPasswordWithDob(resetStudentNo, resetDob, resetPassword) {
-                                showReset = false
-                                resetPassword = ""
-                                resetConfirm = ""
-                            }
-                        },
-                        enabled = !vm.loading &&
-                            resetStudentNo.isNotBlank() &&
-                            resetDob.isNotBlank() &&
-                            resetPassword == resetConfirm &&
-                            resetPassword.length >= 8
-                    ) { Text("Set password") }
-                }
+                TextButton(
+                    onClick = {
+                        vm.finishRecovery(resetPassword) {
+                            showNewPassword = false
+                            resetEmail = ""
+                            resetCode = ""
+                            resetPassword = ""
+                            resetConfirm = ""
+                        }
+                    },
+                    enabled = !vm.loading &&
+                        resetPassword == resetConfirm &&
+                        resetPassword.length >= 8
+                ) { Text("Save password") }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
-                        if (resetMode == 0 && emailStep == 2) vm.cancelRecovery()
-                        showReset = false
-                        emailStep = 0
+                        vm.cancelRecovery()
+                        showNewPassword = false
                     },
                     enabled = !vm.loading
-                ) {
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDobReset) {
+        AlertDialog(
+            onDismissRequest = { if (!vm.loading) showDobReset = false },
+            title = { Text("Reset with student number") },
+            text = {
+                Column {
+                    Text(
+                        "Enter your student number and date of birth, then choose a new password."
+                    )
+                    OutlinedTextField(
+                        value = resetStudentNo,
+                        onValueChange = { resetStudentNo = it },
+                        label = { Text("Student number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = resetDob,
+                        onValueChange = { if (it.length <= 10) resetDob = it },
+                        label = { Text("Date of birth (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = resetPassword,
+                        onValueChange = { resetPassword = it },
+                        label = { Text("New password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        supportingText = { Text("8+ characters, with letters and numbers") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = resetConfirm,
+                        onValueChange = { resetConfirm = it },
+                        label = { Text("Confirm password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (resetConfirm.isNotBlank() && resetPassword != resetConfirm) {
+                        Text(
+                            "Passwords do not match",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    vm.error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.resetPasswordWithDob(resetStudentNo, resetDob, resetPassword) {
+                            showDobReset = false
+                            resetPassword = ""
+                            resetConfirm = ""
+                        }
+                    },
+                    enabled = !vm.loading &&
+                        resetStudentNo.isNotBlank() &&
+                        resetDob.isNotBlank() &&
+                        resetPassword == resetConfirm &&
+                        resetPassword.length >= 8
+                ) { Text("Set password") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDobReset = false }, enabled = !vm.loading) {
                     Text("Cancel")
                 }
             }
