@@ -176,12 +176,11 @@ class AuthViewModel : ViewModel() {
         }
     }
 
-    /** Step 2 of the emailed reset: redeem the code and set the password. */
-    fun completeRecovery(
+    /** Step 2 of the emailed reset: verify the code, then move to the new password step. */
+    fun verifyRecoveryCode(
         emailInput: String,
         codeInput: String,
-        newPassword: String,
-        onDone: () -> Unit = {}
+        onVerified: () -> Unit = {}
     ) {
         val mail = emailInput.trim()
         val code = codeInput.trim()
@@ -190,6 +189,24 @@ class AuthViewModel : ViewModel() {
             error = "Enter the 6-digit code from the email"
             return
         }
+
+        loading = true
+        error = null
+        info = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.verifyRecoveryCode(mail, code)
+                onVerified()
+            } catch (e: Exception) {
+                error = friendlyError(e, "That code is not valid. Check the digits and try again.")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    /** Step 3: the code is verified, so the session can set a new password. */
+    fun finishRecovery(newPassword: String, onDone: () -> Unit = {}) {
         if (newPassword.length < 8 ||
             !newPassword.any { it.isLetter() } ||
             !newPassword.any { it.isDigit() }
@@ -203,17 +220,23 @@ class AuthViewModel : ViewModel() {
         info = null
         viewModelScope.launch {
             try {
-                AuthRepository.verifyRecoveryCode(mail, code)
                 AuthRepository.setPasswordAndSignOut(newPassword)
                 info = "Password changed. Please login with the new password."
                 onDone()
             } catch (e: Exception) {
-                error = friendlyError(
-                    e,
-                    "Could not reset the password. Check the code and try again."
-                )
+                error = friendlyError(e, "Could not save the new password. Try again.")
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    /** Abandoning the reset after the code was verified leaves a recovery session. */
+    fun cancelRecovery() {
+        viewModelScope.launch {
+            try {
+                AuthRepository.signOut()
+            } catch (_: Exception) {
             }
         }
     }

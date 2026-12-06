@@ -128,6 +128,7 @@ fun LoginScreen(
         AlertDialog(
             onDismissRequest = {
                 if (!vm.loading) {
+                    if (resetMode == 0 && emailStep == 2) vm.cancelRecovery()
                     showReset = false
                     emailStep = 0
                 }
@@ -152,51 +153,62 @@ fun LoginScreen(
                     }
 
                     if (resetMode == 0) {
-                        if (emailStep == 0) {
-                            Text(
-                                "Enter your school email. We will send a 6-digit code.",
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                            OutlinedTextField(
-                                value = resetEmail,
-                                onValueChange = { resetEmail = it },
-                                label = { Text("School email") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                            )
-                        } else {
-                            Text(
-                                "Enter the code sent to $resetEmail with your new password.",
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                            OutlinedTextField(
-                                value = resetCode,
-                                onValueChange = {
-                                    if (it.length <= 6) resetCode = it.filter { c -> c.isDigit() }
-                                },
-                                label = { Text("6-digit code") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                            )
-                            OutlinedTextField(
-                                value = resetPassword,
-                                onValueChange = { resetPassword = it },
-                                label = { Text("New password") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                supportingText = { Text("8+ characters, with letters and numbers") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = resetConfirm,
-                                onValueChange = { resetConfirm = it },
-                                label = { Text("Confirm password") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        when (emailStep) {
+                            0 -> {
+                                Text(
+                                    "Enter your school email. We will send a 6-digit code.",
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                                OutlinedTextField(
+                                    value = resetEmail,
+                                    onValueChange = { resetEmail = it },
+                                    label = { Text("School email") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                )
+                            }
+
+                            1 -> {
+                                Text(
+                                    "We sent a 6-digit code to $resetEmail. Enter it to continue.",
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                                OutlinedTextField(
+                                    value = resetCode,
+                                    onValueChange = {
+                                        if (it.length <= 6) resetCode = it.filter { c -> c.isDigit() }
+                                    },
+                                    label = { Text("6-digit code") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                )
+                            }
+
+                            else -> {
+                                Text(
+                                    "Code verified. Choose a new password.",
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                                OutlinedTextField(
+                                    value = resetPassword,
+                                    onValueChange = { resetPassword = it },
+                                    label = { Text("New password") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    supportingText = { Text("8+ characters, with letters and numbers") },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                )
+                                OutlinedTextField(
+                                    value = resetConfirm,
+                                    onValueChange = { resetConfirm = it },
+                                    label = { Text("Confirm password") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     } else {
                         Text(
@@ -243,6 +255,14 @@ fun LoginScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
+
+                    vm.error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -251,10 +271,17 @@ fun LoginScreen(
                         onClick = { vm.requestRecovery(resetEmail) { emailStep = 1 } },
                         enabled = !vm.loading && resetEmail.isNotBlank()
                     ) { Text("Send code") }
+                } else if (resetMode == 0 && emailStep == 1) {
+                    TextButton(
+                        onClick = {
+                            vm.verifyRecoveryCode(resetEmail, resetCode) { emailStep = 2 }
+                        },
+                        enabled = !vm.loading && resetCode.length == 6
+                    ) { Text("Verify code") }
                 } else if (resetMode == 0) {
                     TextButton(
                         onClick = {
-                            vm.completeRecovery(resetEmail, resetCode, resetPassword) {
+                            vm.finishRecovery(resetPassword) {
                                 showReset = false
                                 emailStep = 0
                                 resetCode = ""
@@ -263,7 +290,6 @@ fun LoginScreen(
                             }
                         },
                         enabled = !vm.loading &&
-                            resetCode.length == 6 &&
                             resetPassword == resetConfirm &&
                             resetPassword.length >= 8
                     ) { Text("Set password") }
@@ -285,7 +311,14 @@ fun LoginScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showReset = false }, enabled = !vm.loading) {
+                TextButton(
+                    onClick = {
+                        if (resetMode == 0 && emailStep == 2) vm.cancelRecovery()
+                        showReset = false
+                        emailStep = 0
+                    },
+                    enabled = !vm.loading
+                ) {
                     Text("Cancel")
                 }
             }
