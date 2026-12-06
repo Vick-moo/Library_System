@@ -153,6 +153,71 @@ class AuthViewModel : ViewModel() {
         }
     }
 
+    /** Step 1 of the emailed reset: send the code. */
+    fun requestRecovery(emailInput: String, onSent: () -> Unit = {}) {
+        val mail = emailInput.trim()
+        if (!mail.contains("@")) {
+            error = "Please enter a valid email"
+            return
+        }
+        loading = true
+        error = null
+        info = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.requestRecoveryEmail(mail)
+                info = "If $mail is registered, a 6-digit code has been sent."
+                onSent()
+            } catch (e: Exception) {
+                error = friendlyError(e, "Could not send the code. Try again.")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    /** Step 2 of the emailed reset: redeem the code and set the password. */
+    fun completeRecovery(
+        emailInput: String,
+        codeInput: String,
+        newPassword: String,
+        onDone: () -> Unit = {}
+    ) {
+        val mail = emailInput.trim()
+        val code = codeInput.trim()
+
+        if (code.length != 6) {
+            error = "Enter the 6-digit code from the email"
+            return
+        }
+        if (newPassword.length < 8 ||
+            !newPassword.any { it.isLetter() } ||
+            !newPassword.any { it.isDigit() }
+        ) {
+            error = "Password must be 8+ chars with letters and numbers"
+            return
+        }
+
+        loading = true
+        error = null
+        info = null
+        viewModelScope.launch {
+            try {
+                AuthRepository.verifyRecoveryCode(mail, code)
+                AuthRepository.setPasswordAndSignOut(newPassword)
+                info = "Password changed. Please login with the new password."
+                onDone()
+            } catch (e: Exception) {
+                error = friendlyError(
+                    e,
+                    "Could not reset the password. Check the code and try again."
+                )
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     /**
      * Self-service reset by student number and date of birth.
      */

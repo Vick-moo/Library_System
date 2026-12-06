@@ -93,9 +93,25 @@ object AuthRepository {
     }
 
     /**
-     * Self-service reset: student number + date of birth, no email involved.
-     * The server compares the stored date and rate-limits wrong guesses.
+     * Emailed reset: step 1 sends the recovery email, step 2 verifies the code
+     * and sets the new password. Same mechanism the registration flow uses.
      */
+    suspend fun requestRecoveryEmail(email: String) {
+        supabase.auth.resetPasswordForEmail(email.trim())
+    }
+
+    suspend fun verifyRecoveryCode(email: String, code: String) {
+        supabase.auth.verifyEmailOtp(
+            type = OtpType.Email.RECOVERY,
+            email = email.trim(),
+            token = code.trim()
+        )
+    }
+
+    suspend fun setPasswordAndSignOut(newPassword: String) {
+        supabase.auth.updateUser { password = newPassword }
+        supabase.auth.signOut()
+    }
     suspend fun resetPasswordWithDob(
         studentNo: String,
         dateOfBirth: String,
