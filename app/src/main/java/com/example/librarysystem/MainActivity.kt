@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.librarysystem.ui.auth.AuthViewModel
+import com.example.librarysystem.ui.auth.ForgotPasswordScreen
 import com.example.librarysystem.ui.auth.LoginScreen
 import com.example.librarysystem.ui.auth.RegisterScreen
 import com.example.librarysystem.ui.auth.VerifyScreen
@@ -125,7 +126,8 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
         }
     }
 
-    val inAuth = current == "login" || current == "register" || current == "verify"
+    val inAuth = current == "login" || current == "register" || current == "verify" ||
+        current == "forgot-password"
     // Full-screen form pages hide the bottom bar so the keyboard never leaves a dead block above it.
     val hideBottomBar = inAuth || current in setOf(
         "manage-add", "manage-edit", "manage-copies",
@@ -205,8 +207,10 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                         pendingRoute = null
                         goTab("home")
                     },
+                    onForgotPassword = { go("forgot-password") },
                     onBack = { if (stack.size > 1) back() else goTab("home") }
                 )
+                "forgot-password" -> ForgotPasswordScreen(vm = authVm, onBack = ::back)
                 "register" -> RegisterScreen(
                     vm = authVm,
                     onVerify = { go("verify") },
