@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -296,6 +297,24 @@ private fun GridBookCover(url: String?, title: String) {
 }
 
 @Composable
+private fun BookTypePill(text: String, isLoan: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (isLoan) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.tertiaryContainer
+    ) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (isLoan) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onTertiaryContainer
+        )
+    }
+}
+
+@Composable
 private fun LoanBookTile(loan: MyLoan, onClick: () -> Unit) {
     val overdue = loan.overdueDays > 0
     Column(
@@ -306,6 +325,8 @@ private fun LoanBookTile(loan: MyLoan, onClick: () -> Unit) {
     ) {
         GridBookCover(loan.coverUrl, loan.bookTitle)
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+            BookTypePill("Borrowed", isLoan = true)
+            Spacer(Modifier.height(4.dp))
             Text(
                 loan.bookTitle,
                 style = MaterialTheme.typography.titleMedium,
@@ -343,14 +364,18 @@ private fun ReservationBookTile(item: ReservationItem, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     ) {
         GridBookCover(item.coverUrl, item.bookTitle)
-        Text(
-            item.bookTitle,
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+            BookTypePill("Reserved", isLoan = false)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                item.bookTitle,
+                Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
