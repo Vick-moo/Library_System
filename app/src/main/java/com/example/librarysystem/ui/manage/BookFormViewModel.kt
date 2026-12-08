@@ -12,6 +12,11 @@ import kotlinx.coroutines.launch
 
 class BookFormViewModel(private val bookId: String?) : ViewModel() {
 
+    private companion object {
+        /** Shelves are one capital letter, a dash and two digits, e.g. A-01. */
+        val SHELF_RE = Regex("^[A-Z]-\\d{2}$")
+    }
+
     val isEdit: Boolean = bookId != null
 
     var isbn by mutableStateOf("")
@@ -148,7 +153,7 @@ class BookFormViewModel(private val bookId: String?) : ViewModel() {
                             copyNo = "%s-%02d".format(isbn.trim(), index + 1),
                             condition = "good",
                             status = "available",
-                            shelfLocation = shelfLocation.trim(),
+                            shelfLocation = shelfLocation.trim().uppercase(),
                             notes = null
                         )
                     }
@@ -216,6 +221,9 @@ class BookFormViewModel(private val bookId: String?) : ViewModel() {
         if (bookId == null) {
             if ((copyCount.toIntOrNull() ?: 0) !in 1..50) return "Copy count must be between 1 and 50"
             if (shelfLocation.isBlank()) return "Shelf location is required for new copies"
+            if (!SHELF_RE.matches(shelfLocation.trim().uppercase())) {
+                return "Shelf location must look like A-01"
+            }
         }
         return null
     }

@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.manage
+﻿package com.example.librarysystem.ui.manage
 
 import com.example.librarysystem.data.ErrorText
 import androidx.activity.compose.BackHandler
@@ -109,7 +109,7 @@ class CopyEditViewModel(
             "copyNo" -> copyNo = value
             "condition" -> condition = value
             "status" -> status = value
-            "shelf" -> shelf = value
+            "shelf" -> shelf = value.uppercase()
             "notes" -> notes = value
         }
         dirty = true
@@ -119,6 +119,10 @@ class CopyEditViewModel(
     fun save(onSaved: () -> Unit) {
         if (shelf.isBlank()) {
             error = "Shelf location is required."
+            return
+        }
+        if (!Regex("^[A-Z]-\\d{2}$").matches(shelf.trim().uppercase())) {
+            error = "Shelf location must look like A-01"
             return
         }
         if (copyNo.isBlank()) {
@@ -135,7 +139,7 @@ class CopyEditViewModel(
                         copyNo = copyNo.trim(),
                         condition = condition,
                         status = status,
-                        shelfLocation = shelf.trim(),
+                        shelfLocation = shelf.trim().uppercase(),
                         notes = notes
                     )
                 } else {
@@ -143,7 +147,7 @@ class CopyEditViewModel(
                         copyId = copyId,
                         condition = condition,
                         status = status,
-                        shelfLocation = shelf.trim(),
+                        shelfLocation = shelf.trim().uppercase(),
                         notes = notes
                     )
                 }
@@ -296,7 +300,7 @@ fun CopyEditScreen(
                 enabled = !vm.saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (vm.saving) "Saving…" else "Save")
+                Text(if (vm.saving) "Savingâ€¦" else "Save")
             }
 
             if (vm.isEdit) {
@@ -350,3 +354,4 @@ fun CopyEditScreen(
         )
     }
 }
+

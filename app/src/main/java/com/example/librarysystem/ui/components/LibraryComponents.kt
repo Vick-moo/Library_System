@@ -14,17 +14,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Close
@@ -38,9 +42,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import com.example.librarysystem.data.CatalogOptions
 import com.example.librarysystem.data.model.Book
 import com.example.librarysystem.data.model.StudentAlert
 import kotlin.math.roundToInt
@@ -293,8 +300,6 @@ fun DueBanner(alert: StudentAlert, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterPanel(
-    categories: List<String>,
-    languages: List<String>,
     filter: BookFilter,
     onFilterChange: (BookFilter) -> Unit
 ) {
@@ -323,7 +328,7 @@ fun FilterPanel(
                 ) {
                     MultiFilterSection(
                         title = "Category",
-                        options = categories,
+                        options = CatalogOptions.categories,
                         selected = filter.categories,
                         onToggle = { name ->
                             val next = if (name in filter.categories) {
@@ -332,12 +337,11 @@ fun FilterPanel(
                                 filter.categories + name
                             }
                             onFilterChange(filter.copy(categories = next))
-                        },
-                        onClear = { onFilterChange(filter.copy(categories = emptySet())) }
+                        }
                     )
                     FilterSection(
                         title = "Language",
-                        options = listOf("All") + languages,
+                        options = listOf("All") + CatalogOptions.languages,
                         selected = filter.language,
                         onSelect = { onFilterChange(filter.copy(language = it)) }
                     )
@@ -420,29 +424,122 @@ private fun MultiFilterSection(
     title: String,
     options: List<String>,
     selected: Set<String>,
-    onToggle: (String) -> Unit,
-    onClear: () -> Unit
+    onToggle: (String) -> Unit
 ) {
-    Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val visibleOptions = if (query.isBlank()) {
+        options
+    } else {
+        options.filter { it.contains(query.trim(), ignoreCase = true) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { open = !open },
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = selected.isEmpty(),
-                onClick = onClear,
-                label = { Text("All") }
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
             )
-            options.forEach { opt ->
-                FilterChip(
-                    selected = opt in selected,
-                    onClick = { onToggle(opt) },
-                    label = { Text(opt) }
-                )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (selected.isEmpty()) "All" else "${selected.size} selected",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Icon(
+                if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (open) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Selected values as removable chips.
+        if (selected.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                selected.sorted().forEach { name ->
+                    InputChip(
+                        selected = true,
+                        onClick = { onToggle(name) },
+                        label = { Text(name) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Remove $name",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+
+        // Dropdown panel with a search box and a scrollable option list.
+        AnimatedVisibility(visible = open) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(8.dp)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Search ${title.lowercase()}") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = null)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        if (visibleOptions.isEmpty()) {
+                            Text(
+                                "No matching category",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        } else {
+                            visibleOptions.forEach { opt ->
+                                val isSel = opt in selected
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onToggle(opt)
+                                            query = ""
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        opt,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSel) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -456,18 +553,40 @@ private fun FilterSection(
     selected: String,
     onSelect: (String) -> Unit
 ) {
+    var open by remember { mutableStateOf(false) }
     Column {
-        Text(title, style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold)
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { open = !open },
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            options.forEach { opt ->
-                FilterChip(
-                    selected = selected == opt,
-                    onClick = { onSelect(opt) },
-                    label = { Text(opt) }
-                )
+            Text(title, style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(
+                selected,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Icon(
+                if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (open) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AnimatedVisibility(visible = open) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                options.forEach { opt ->
+                    FilterChip(
+                        selected = selected == opt,
+                        onClick = { onSelect(opt) },
+                        label = { Text(opt) }
+                    )
+                }
             }
         }
     }

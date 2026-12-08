@@ -91,6 +91,12 @@ fun ManageScreen(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val context = LocalContext.current
     var showScanner by remember { mutableStateOf(false) }
+
+    // Coming back from Add/Edit Book or Add/Edit Copy keeps this screen's cached
+    // ViewModel, so refresh quietly to show the change without an app restart.
+    LaunchedEffect(Unit) {
+        if (vm.books.isNotEmpty()) vm.refresh()
+    }
     Scaffold(
         topBar = {
             if (!landscape) {

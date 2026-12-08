@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.manage
+﻿package com.example.librarysystem.ui.manage
 
 import com.example.librarysystem.data.ErrorText
 import androidx.compose.runtime.getValue
@@ -11,6 +11,11 @@ import com.example.librarysystem.data.model.BookCopy
 import kotlinx.coroutines.launch
 
 class CopiesViewModel(private val bookId: String) : ViewModel() {
+
+    private companion object {
+        /** Shelves are one capital letter, a dash and two digits, e.g. A-01. */
+        val SHELF_RE = Regex("^[A-Z]-\\d{2}$")
+    }
 
     var copies by mutableStateOf<List<BookCopy>>(emptyList())
         private set
@@ -67,6 +72,10 @@ class CopiesViewModel(private val bookId: String) : ViewModel() {
             notice = "Shelf location is required."
             return
         }
+        if (!SHELF_RE.matches(shelf.trim().uppercase())) {
+            notice = "Shelf location must look like A-01"
+            return
+        }
         viewModelScope.launch {
             try {
                 if (existing == null) {
@@ -75,7 +84,7 @@ class CopiesViewModel(private val bookId: String) : ViewModel() {
                         copyNo = copyNo.trim().ifBlank { nextCopyNo() },
                         condition = condition,
                         status = status,
-                        shelfLocation = shelf.trim(),
+                        shelfLocation = shelf.trim().uppercase(),
                         notes = notes
                     )
                     notice = "Copy added."
@@ -84,7 +93,7 @@ class CopiesViewModel(private val bookId: String) : ViewModel() {
                         copyId = existing.id,
                         condition = condition,
                         status = status,
-                        shelfLocation = shelf.trim(),
+                        shelfLocation = shelf.trim().uppercase(),
                         notes = notes
                     )
                     notice = "Copy updated."
@@ -121,3 +130,4 @@ class CopiesViewModel(private val bookId: String) : ViewModel() {
         }
     }
 }
+

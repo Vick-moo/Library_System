@@ -94,8 +94,6 @@ fun HomeScreen(
                 val books = applyBookFilter(
                     s.books, vm.ratings, vm.availableIds, filter, vm.rankingIds
                 )
-                val categories = s.books.mapNotNull { it.category }.distinct().sorted()
-                val languages = s.books.mapNotNull { it.language }.distinct().sorted()
                 val groups = books.groupBy { it.category ?: "Other" }
                 PullToRefreshBox(
                     isRefreshing = vm.refreshing,
@@ -113,8 +111,6 @@ fun HomeScreen(
                     }
                     item {
                         FilterPanel(
-                            categories = categories,
-                            languages = languages,
                             filter = filter,
                             onFilterChange = { next ->
                                 if (next.ranking != filter.ranking) {

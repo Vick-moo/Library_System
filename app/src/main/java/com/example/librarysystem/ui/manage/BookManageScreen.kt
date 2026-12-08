@@ -130,6 +130,12 @@ fun BookManageScreen(
     var qrCopy by remember { mutableStateOf<BookCopy?>(null) }
     val context = LocalContext.current
 
+    // Refresh after returning from Edit Book or Edit/Add Copy so the details
+    // reflect the saved values without leaving and re-entering the screen.
+    LaunchedEffect(Unit) {
+        if (!vm.loading) vm.load()
+    }
+
     Scaffold(
         topBar = {
             LibraryTopAppBar(
