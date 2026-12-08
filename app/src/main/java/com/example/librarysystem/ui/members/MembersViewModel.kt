@@ -108,6 +108,11 @@ class MemberDetailViewModel(private val accountId: String) : ViewModel() {
         }
     }
 
+    /** Clear a one-shot toast message after the screen has shown it. */
+    fun consumeNotice() {
+        notice = null
+    }
+
     /**
      * Staff can move a membership between states. Blocked on your own account,
      * so a staff member cannot lock themselves out mid-demo.

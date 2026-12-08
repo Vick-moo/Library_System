@@ -84,6 +84,12 @@ fun SeatsScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 spaces, 1 my bookings
     var pendingSelection by remember { mutableStateOf<SeatTimeSelection?>(null) }
     var selectedSeatId by remember { mutableStateOf<String?>(null) }
+
+    // Activity-scoped ViewModel: every entry re-reads the signed-in student and
+    // drops the previous space/date/notice.
+    LaunchedEffect(Unit) {
+        if (vm.state !is SeatsUiState.Loading) vm.startFresh()
+    }
     LaunchedEffect(pendingSelection) {
         pendingSelection?.let { selection ->
             vm.loadSeatOptions(selection.space.id, selection.date, selection.slot)

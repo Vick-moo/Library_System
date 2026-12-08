@@ -52,6 +52,11 @@ fun HomeScreen(
         alert = if (authKey == "guest") null
         else try { StudentSelfRepository.myAlert() } catch (_: Exception) { null }
     }
+
+    // Activity-scoped ViewModel: re-entering Home refreshes the catalogue quietly.
+    LaunchedEffect(Unit) {
+        if (vm.state is BooksUiState.Ready) vm.refresh()
+    }
     Scaffold(
         topBar = {
             SearchTopBar(

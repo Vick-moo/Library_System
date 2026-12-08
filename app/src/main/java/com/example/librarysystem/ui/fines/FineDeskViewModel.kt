@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.fines
+﻿package com.example.librarysystem.ui.fines
 
 import com.example.librarysystem.data.keepSpinnerVisible
 
@@ -46,7 +46,17 @@ class FineDeskViewModel : ViewModel() {
     var pendingWaive by mutableStateOf<FineRow?>(null)
         private set
 
-    init {
+    /** The desk always opens on what still needs money, with fresh permissions. */
+    fun startFresh() {
+        filter = "unpaid"
+        query = ""
+        notice = null
+        error = null
+        refreshPermissions()
+        load()
+    }
+
+    private fun refreshPermissions() {
         viewModelScope.launch {
             canSettle = try {
                 AuthRepository.myStaffRole() in setOf("admin", "librarian")
@@ -68,11 +78,7 @@ class FineDeskViewModel : ViewModel() {
     }
 
     /** The desk always opens on what still needs money. */
-    fun startFresh() {
-        filter = "unpaid"
-        query = ""
-        load()
-    }
+
 
     fun load() {
         viewModelScope.launch {
@@ -197,3 +203,4 @@ class FineDeskViewModel : ViewModel() {
         }
     }
 }
+

@@ -192,9 +192,10 @@ class CopyEditViewModel(
 fun CopyEditScreen(
     bookId: String,
     copyId: String?,
+    formKey: Int = 0,
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    vm: CopyEditViewModel = viewModel(key = "copyedit-$bookId-$copyId") {
+    vm: CopyEditViewModel = viewModel(key = "copyedit-$bookId-$copyId-$formKey") {
         CopyEditViewModel(bookId, copyId)
     }
 ) {

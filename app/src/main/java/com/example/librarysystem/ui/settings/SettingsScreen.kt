@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.settings
+﻿package com.example.librarysystem.ui.settings
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -47,7 +47,7 @@ import com.example.librarysystem.ui.components.LibraryTopAppBar
 import com.example.librarysystem.ui.components.PasswordField
 
 /**
- * Settings — contact details only.
+ * Settings â€” contact details only.
  *
  * The name and student number are shown from the school record. A student can
  * correct their phone here; anything else has to go through the library counter,
@@ -63,6 +63,12 @@ fun SettingsScreen(
 
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
+
+    // The ViewModel is activity-scoped, so re-read the profile on every entry;
+    // the cache would otherwise keep the old phone (and another account's data).
+    LaunchedEffect(Unit) {
+        if (vm.state !is SettingsUiState.Loading) vm.load()
     }
 
     Scaffold(
@@ -104,7 +110,7 @@ private fun EditContactForm(
     onChangePassword: (String, () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var phone by remember(state.email) { mutableStateOf(state.phone) }
+    var phone by remember(state.email, state.phone) { mutableStateOf(state.phone) }
     var showPassword by remember { mutableStateOf(false) }
     val changed = phone.trim() != state.phone.trim()
 
@@ -210,7 +216,7 @@ private fun EditContactForm(
             enabled = changed && !saving,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (saving) "Saving…" else "Save changes")
+            Text(if (saving) "Savingâ€¦" else "Save changes")
         }
 
         OutlinedButton(
@@ -287,3 +293,4 @@ private fun initials(name: String?, email: String): String {
         else -> "?"
     }
 }
+

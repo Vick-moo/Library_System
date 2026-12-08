@@ -186,6 +186,12 @@ fun VerifyScreen(
                 fontWeight = FontWeight.Bold)
             Text("Sent to ${vm.pendingEmail ?: vm.email}. Check spam folder too.",
                 style = MaterialTheme.typography.bodyMedium)
+            if (!vm.codeSent) {
+                Text(
+                    "This email is not in the whitelist. Contact library staff.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             ScrollOnFocusField(
                 value = vm.code,
                 onValueChange = vm::updateCode,

@@ -89,9 +89,10 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 AuthRepository.saveMyContact(phone)
-                state = when (val s = state) {
-                    is SettingsUiState.Ready -> s.copy(phone = phone.trim())
-                    else -> s
+                // Keep the cached profile in sync so reopening Settings shows the new number.
+                val current = state
+                if (current is SettingsUiState.Ready) {
+                    state = current.copy(phone = phone.trim())
                 }
                 onSaved()
             } catch (e: Exception) {

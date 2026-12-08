@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,15 @@ fun CategoryScreen(
 ) {
     val state = vm.state
 
+    // Activity-scoped ViewModel: re-enter refreshes, and a failed load retries.
+    LaunchedEffect(Unit) {
+        when (vm.state) {
+            is BooksUiState.Ready -> vm.refresh()
+            is BooksUiState.Error -> vm.load()
+            else -> {}
+        }
+    }
+
     Scaffold(
         topBar = { LibraryTopAppBar(title = category, onBack = onBack) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -64,9 +75,15 @@ fun CategoryScreen(
             ) { CircularProgressIndicator() }
 
             is BooksUiState.Error -> Box(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(state.message) }
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(state.message, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { vm.load() }) { Text("Try again") }
+                }
+            }
 
             is BooksUiState.Ready -> {
                 val books = state.books.filter { (it.category ?: "Other") == category }

@@ -67,8 +67,6 @@ class BorrowDeskViewModel : ViewModel() {
     var fineGate by mutableStateOf<FineGate?>(null)
         private set
 
-    private var staffNo: String? = null
-
     /** Return desk: full list, optionally narrowed by student number. */
     val visibleLoans: List<ActiveLoan>
         get() {
@@ -77,10 +75,13 @@ class BorrowDeskViewModel : ViewModel() {
         }
 
     init {
-        viewModelScope.launch {
-            staffNo = try { AuthRepository.myStaffNo() } catch (_: Exception) { null }
-        }
         loadLoans()
+    }
+
+    /** Desk entry: refresh the loan list and the selected student's counters. */
+    fun onEnterDesk() {
+        if (!loansLoading) loadLoans()
+        if (studentNoInput.isNotBlank()) searchStudent()
     }
 
     fun selectTab(index: Int) {
@@ -169,10 +170,6 @@ class BorrowDeskViewModel : ViewModel() {
             snackbar = "Pick a copy to borrow."
             return
         }
-        val staff = staffNo ?: run {
-            snackbar = "Staff account not recognised. Re-login."
-            return
-        }
         if (card.unpaidFines > 0) {
             snackbar = "Student has RM %.2f unpaid fines".format(card.unpaidFines) +
                 (card.unpaidReason?.let { " ($it)" } ?: "") +
@@ -192,6 +189,13 @@ class BorrowDeskViewModel : ViewModel() {
         busy = true
         viewModelScope.launch {
             try {
+                // Resolve at borrow time: the cached value goes stale when a
+                // different staff account signs in without an app restart.
+                val staff = try { AuthRepository.myStaffNo() } catch (_: Exception) { null }
+                if (staff == null) {
+                    snackbar = "Staff account not recognised. Re-login."
+                    return@launch
+                }
                 val due = BorrowRepository.borrowBook(card.studentNo, copy.copyId, staff)
                 snackbar = "Borrowed \"${copy.bookTitle}\". Due $due."
                 selectedCopy = null

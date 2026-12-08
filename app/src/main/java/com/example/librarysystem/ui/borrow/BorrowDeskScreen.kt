@@ -105,6 +105,9 @@ fun BorrowDeskScreen(
         }
     }
 
+    // Activity-scoped ViewModel: refresh loans/counters when the desk is re-entered.
+    LaunchedEffect(Unit) { vm.onEnterDesk() }
+
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Scaffold(

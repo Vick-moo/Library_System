@@ -86,6 +86,16 @@ class SeatsViewModel : ViewModel() {
         refreshOccupied()
     }
 
+    /** Screen entry: drop the previous space/date/notice and reload for the current account. */
+    fun startFresh() {
+        selectedSpaceId = null
+        selectedDate = LocalDate.now().toString()
+        notice = null
+        bookingDialogMessage = null
+        seatOptions = emptyList()
+        load()
+    }
+
     fun loadSeatOptions(roomId: String, date: String, startTime: String) {
         if (studentNo == null) {
             notice = "Please sign in with a student account to select a seat."

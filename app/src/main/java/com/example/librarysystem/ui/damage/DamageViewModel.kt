@@ -32,7 +32,14 @@ class DamageViewModel : ViewModel() {
     var canReport by mutableStateOf(false)
         private set
 
-    init {
+    /** Tab entry: fresh search, fresh permission check. */
+    fun startFresh() {
+        query = ""
+        refreshCanReport()
+        load()
+    }
+
+    private fun refreshCanReport() {
         viewModelScope.launch {
             canReport = try {
                 AuthRepository.myStaffRole() in setOf("admin", "librarian")
@@ -93,6 +100,12 @@ class DamageSearchViewModel : ViewModel() {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    /** Screen entry: every visit starts from an unfiltered list. */
+    fun startFresh() {
+        query = ""
+        load()
+    }
 
     fun onQueryChange(value: String) {
         query = value

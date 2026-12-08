@@ -86,14 +86,26 @@ fun BookDetailScreen(
     var showListDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    // Re-entering the same book reuses the cached ViewModel, so refresh silently.
+    // Re-entering the same book reuses the cached ViewModel: refresh silently, and
+    // retry a load that previously failed.
     LaunchedEffect(Unit) {
-        if (vm.state is BookDetailUiState.Ready) vm.refresh()
+        when (vm.state) {
+            is BookDetailUiState.Ready -> vm.refresh()
+            is BookDetailUiState.Error -> vm.load()
+            else -> {}
+        }
     }
+
+    // A notice belongs to the visit that produced it; don't replay the toast when
+    // the same book is opened again.
+    LaunchedEffect(Unit) { vm.consumeNotice() }
 
     // Show every action result as a toast so it is visible even after scrolling.
     LaunchedEffect(vm.notice) {
-        vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        vm.notice?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            vm.consumeNotice()
+        }
     }
 
     Scaffold(

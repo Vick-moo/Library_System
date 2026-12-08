@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.damage
+﻿package com.example.librarysystem.ui.damage
 
 import com.example.librarysystem.util.QrCodes
 
@@ -68,7 +68,7 @@ fun DamageSearchScreen(
     onPick: (DamageCopy) -> Unit,
     vm: DamageSearchViewModel = viewModel()
 ) {
-    LaunchedEffect(Unit) { vm.load() }
+    LaunchedEffect(Unit) { vm.startFresh() }
 
     var showScanner by remember { mutableStateOf(false) }
 
@@ -180,8 +180,8 @@ private fun DamageSearchRow(copy: DamageCopy, onClick: () -> Unit) {
             Text(
                 buildString {
                     append(copy.copyNo)
-                    copy.shelf?.let { append(" · Shelf $it") }
-                    append(" · RM %.2f".format(copy.bookPrice))
+                    copy.shelf?.let { append(" Â· Shelf $it") }
+                    append(" Â· RM %.2f".format(copy.bookPrice))
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -226,3 +226,4 @@ private fun CopyStatusBadge(status: String) {
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
+

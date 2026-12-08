@@ -94,6 +94,11 @@ class BookDetailViewModel(private val bookId: String) : ViewModel() {
         load(silent = true)
     }
 
+    /** Clear a one-shot message after the screen has shown it. */
+    fun consumeNotice() {
+        notice = null
+    }
+
     fun load(silent: Boolean = false) {
         viewModelScope.launch {
             if (!silent) state = BookDetailUiState.Loading

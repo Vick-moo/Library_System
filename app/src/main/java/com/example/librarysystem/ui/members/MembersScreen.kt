@@ -61,6 +61,10 @@ fun MembersContent(
     onOpenMember: (String) -> Unit,
     vm: MembersViewModel = viewModel()
 ) {
+    // Activity-scoped ViewModel: re-enter must re-read the memberships.
+    LaunchedEffect(Unit) {
+        if (vm.state !is MembersUiState.Loading) vm.load()
+    }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = vm.query,
@@ -145,8 +149,16 @@ fun MemberDetailScreen(
     var showPromote by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
     var tempPassword by remember { mutableStateOf("") }
+
+    // Re-read the member on entry so status/loans/fines changed elsewhere are current.
+    LaunchedEffect(Unit) {
+        if (vm.state !is MemberDetailUiState.Loading) vm.load()
+    }
     LaunchedEffect(vm.notice) {
-        vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        vm.notice?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            vm.consumeNotice()
+        }
     }
 
     Scaffold(

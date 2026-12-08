@@ -89,6 +89,7 @@ class AuthViewModel : ViewModel() {
     fun clearVerifyInput() {
         code = ""
         error = null
+        info = null
     }
 
     private fun validEmail(): Boolean {

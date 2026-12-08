@@ -95,7 +95,7 @@ fun ManageScreen(
     // Coming back from Add/Edit Book or Add/Edit Copy keeps this screen's cached
     // ViewModel, so refresh quietly to show the change without an app restart.
     LaunchedEffect(Unit) {
-        if (vm.books.isNotEmpty()) vm.refresh()
+        if (!vm.loading) vm.refresh()
     }
     Scaffold(
         topBar = {

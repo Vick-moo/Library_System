@@ -1,4 +1,4 @@
-package com.example.librarysystem.ui.damage
+﻿package com.example.librarysystem.ui.damage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,7 +48,7 @@ fun DamageTab(
     onEditReport: (DamageReport) -> Unit,
     vm: DamageViewModel = viewModel()
 ) {
-    LaunchedEffect(Unit) { vm.load() }
+    LaunchedEffect(Unit) { vm.startFresh() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -167,7 +167,7 @@ private fun DamageReportRow(report: DamageReport, onEdit: () -> Unit) {
                 Text(
                     buildString {
                         append(report.copyNo)
-                        if (report.dateLabel.isNotBlank()) append(" · ${report.dateLabel}")
+                        if (report.dateLabel.isNotBlank()) append(" Â· ${report.dateLabel}")
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -232,7 +232,7 @@ private fun FineLine(report: DamageReport) {
                 if (report.compensationPercent == 0) "No compensation charged"
                 else "No fine recorded"
             } else {
-                "On shelf · no borrower, no fine"
+                "On shelf Â· no borrower, no fine"
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,9 +249,10 @@ private fun FineLine(report: DamageReport) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Text(
-        "Fine RM %.2f · %s".format(amount, status),
+        "Fine RM %.2f Â· %s".format(amount, status),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         color = color
     )
 }
+

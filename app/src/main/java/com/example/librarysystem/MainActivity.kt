@@ -351,10 +351,12 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                             go("manage-edit")
                         },
                         onAddCopy = {
+                            formSeq++
                             selectedCopyId = null
                             go("manage-copy-edit")
                         },
                         onEditCopy = { copyId ->
+                            formSeq++
                             selectedCopyId = copyId
                             go("manage-copy-edit")
                         }
@@ -364,6 +366,7 @@ fun AppRoot(authVm: AuthViewModel = viewModel()) {
                     CopyEditScreen(
                         bookId = bookId,
                         copyId = selectedCopyId,
+                        formKey = formSeq,
                         onBack = ::back,
                         onSaved = { back() }
                     )
