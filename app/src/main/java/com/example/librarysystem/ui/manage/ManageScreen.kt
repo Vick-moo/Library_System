@@ -104,10 +104,14 @@ fun ManageScreen(
                     title = "Manage catalogue",
                     actions = {
                         IconButton(onClick = onOpenCart) {
+                            val bookCount = LabelCart.items
+                                .map { "${it.isbn.orEmpty()}|${it.bookTitle}" }
+                                .distinct()
+                                .size
                             BadgedBox(
                                 badge = {
-                                    if (LabelCart.items.isNotEmpty()) {
-                                        Badge { Text("${LabelCart.items.size}") }
+                                    if (bookCount > 0) {
+                                        Badge { Text("$bookCount") }
                                     }
                                 }
                             ) {

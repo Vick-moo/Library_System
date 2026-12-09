@@ -40,6 +40,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -76,7 +77,8 @@ data class BookFilter(
     /** Empty = every category. Several may be picked at once. */
     val categories: Set<String> = emptySet(),
     val language: String = "All",
-    val pages: String = "All",
+    /** Blank = every page count; "400" = 400 or more; "200-400" = that range. */
+    val pages: String = "",
     val minRating: Double = 0.0,
     val onlyAvailable: Boolean = false,
     val sort: String = "Title A–Z",
@@ -94,11 +96,20 @@ fun applyBookFilter(
     var out = books
     if (filter.categories.isNotEmpty()) out = out.filter { it.category in filter.categories }
     if (filter.language != "All") out = out.filter { it.language == filter.language }
-    out = when (filter.pages) {
-        "< 200" -> out.filter { (it.pages ?: Int.MAX_VALUE) < 200 }
-        "200–400" -> out.filter { (it.pages ?: -1) in 200..400 }
-        "400+" -> out.filter { (it.pages ?: -1) > 400 }
-        else -> out
+    out = when {
+        filter.pages.isBlank() || filter.pages == "All" -> out
+        "-" in filter.pages -> {
+            val parts = filter.pages.split("-")
+            val a = parts.getOrNull(0)?.toIntOrNull()
+            val b = parts.getOrNull(1)?.toIntOrNull()
+            if (a != null && b != null && a <= b) {
+                out.filter { (it.pages ?: -1) in a..b }
+            } else out
+        }
+        else -> {
+            val min = filter.pages.toIntOrNull()
+            if (min != null) out.filter { (it.pages ?: -1) >= min } else out
+        }
     }
     if (filter.minRating > 0 && ratings.isNotEmpty()) {
         out = out.filter { (ratings[it.id]?.first ?: 0.0) >= filter.minRating }
@@ -339,22 +350,24 @@ fun FilterPanel(
                             onFilterChange(filter.copy(categories = next))
                         }
                     )
+                    HorizontalDivider()
                     FilterSection(
                         title = "Language",
                         options = listOf("All") + CatalogOptions.languages,
                         selected = filter.language,
                         onSelect = { onFilterChange(filter.copy(language = it)) }
                     )
-                    FilterSection(
-                        title = "Pages",
-                        options = listOf("All", "< 200", "200–400", "400+"),
-                        selected = filter.pages,
-                        onSelect = { onFilterChange(filter.copy(pages = it)) }
+                    HorizontalDivider()
+                    PagesFilterField(
+                        value = filter.pages,
+                        onChange = { onFilterChange(filter.copy(pages = it)) }
                     )
+                    HorizontalDivider()
                     RatingSlider(
                         value = filter.minRating,
                         onChange = { onFilterChange(filter.copy(minRating = it)) }
                     )
+                    HorizontalDivider()
                     Column {
                         Text("Availability", style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold)
@@ -369,12 +382,14 @@ fun FilterPanel(
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    HorizontalDivider()
                     FilterSection(
                         title = "Ranking",
                         options = listOf("None", "Highest Rated", "Most Borrowed", "Most Reviewed"),
                         selected = filter.ranking,
                         onSelect = { onFilterChange(filter.copy(ranking = it)) }
                     )
+                    HorizontalDivider()
                     FilterSection(
                         title = "Sort by",
                         options = listOf("Title A–Z", "Newest"),
@@ -437,6 +452,7 @@ private fun MultiFilterSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .clickable { open = !open },
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -558,6 +574,7 @@ private fun FilterSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .clickable { open = !open },
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -589,6 +606,54 @@ private fun FilterSection(
                 }
             }
         }
+    }
+}
+
+/** Blank = no page filter; "400" = 400 or more pages; "200-400" = that range. */
+private fun pagesInputError(input: String): String? {
+    val text = input.trim()
+    if (text.isEmpty()) return null
+    val parts = text.split("-")
+    if (parts.size > 2) return "Pages must look like 200-400"
+    if (parts.any { it.isBlank() || it.toIntOrNull() == null }) {
+        return "Pages must look like 200-400"
+    }
+    if (parts.size == 2 && parts[0].toInt() > parts[1].toInt()) {
+        return "Pages must look like 200-400"
+    }
+    return null
+}
+
+@Composable
+private fun PagesFilterField(
+    value: String,
+    onChange: (String) -> Unit
+) {
+    var text by remember(value) { mutableStateOf(value) }
+    val error = pagesInputError(text)
+    Column(Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Text(
+            "Pages",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { input ->
+                text = input
+                if (pagesInputError(input) == null) {
+                    onChange(input.trim())
+                }
+            },
+            placeholder = { Text("e.g. 200-400") },
+            singleLine = true,
+            isError = error != null,
+            supportingText = if (error != null) {
+                { Text(error) }
+            } else null,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
