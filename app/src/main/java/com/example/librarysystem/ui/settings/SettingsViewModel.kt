@@ -89,6 +89,10 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 AuthRepository.saveMyContact(phone)
+                state = when (val s = state) {
+                    is SettingsUiState.Ready -> s.copy(phone = phone.trim())
+                    else -> s
+                }
                 onSaved()
             } catch (e: Exception) {
                 notice = friendly(e)
