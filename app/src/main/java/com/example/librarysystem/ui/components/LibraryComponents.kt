@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Close
@@ -125,12 +126,11 @@ fun SearchTopBar(
                 .background(MaterialTheme.colorScheme.inverseSurface),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "S",
-                color = MaterialTheme.colorScheme.inverseOnSurface,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                maxLines = 1
+            Icon(
+                Icons.Filled.AutoStories,
+                contentDescription = "SmartLib",
+                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier.size(24.dp)
             )
         }
         Spacer(Modifier.width(8.dp))
