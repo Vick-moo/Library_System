@@ -97,7 +97,7 @@ fun QrLabelDialog(
                             val uri = QrExport.saveToGallery(context, bitmap, safeName)
                             Toast.makeText(
                                 context,
-                                if (uri != null) "Saved to Pictures/SmartLibrary"
+                                if (uri != null) "Saved to Pictures/BookHive"
                                 else "Could not save the label",
                                 Toast.LENGTH_SHORT
                             ).show()

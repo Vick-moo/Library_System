@@ -128,7 +128,7 @@ fun SearchTopBar(
         ) {
             Icon(
                 Icons.Filled.AutoStories,
-                contentDescription = "SmartLib",
+                contentDescription = "BookHive",
                 tint = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.size(24.dp)
             )

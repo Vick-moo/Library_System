@@ -13,7 +13,7 @@ import java.io.File
 /** Saves a QR image to the gallery and shares it through other apps. */
 object QrExport {
 
-    /** Writes the QR into Pictures/SmartLibrary and returns the public uri. */
+    /** Writes the QR into Pictures/BookHive and returns the public uri. */
     fun saveToGallery(context: Context, bitmap: Bitmap, name: String): Uri? {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -21,7 +21,7 @@ object QrExport {
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(
                 MediaStore.Images.Media.RELATIVE_PATH,
-                "${Environment.DIRECTORY_PICTURES}/SmartLibrary"
+                "${Environment.DIRECTORY_PICTURES}/BookHive"
             )
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
